@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bugs that can’t happen · ZAPT</title>
+<meta name="description" content="Some kinds of bug are ruled out before a program runs. Here is the list, and how other safe languages handle the same bugs.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" aria-current="page">Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" >Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small>Safety</small>
+<h1>Bugs that can’t happen</h1><p>Some kinds of bug are ruled out before a program runs. Here is the list, and how other safe languages handle the same bugs.</p></div>
+<canvas width="720" height="480" data-art="safety" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#the-list">The list</a><a href="#four-ways-to-handle-a-bug">Four ways to handle a bug</a><a href="#side-by-side">Side by side</a><a href="#what-each-one-does-best">What each one does best</a><a href="#every-language-has-a-way-out">Every language has a way out</a><a href="#where-zapt-goes-further">Where ZAPT goes further</a><a href="#what-isnt-on-the-list">What isn’t on the list</a>
+</aside>
+<article><p>Most safety advice asks the programmer to be careful. Careful programmers have been writing buffer overflows for fifty years.</p>
+<p>ZAPT takes a kind of bug and rules it out <em>for the whole program</em>. The checker reads every line before anything runs. If one of the bugs below could happen, the program isn’t accepted, and there’s no way to build it anyway.</p>
+<blockquote>
+<p>You don’t have to look for these bugs. They aren’t there.</p>
+</blockquote>
+<p>This rests on two conditions:</p>
+<ul>
+<li><strong>The tools are right.</strong> The checker, the compiler and the library that comes with them have to work, along with the system and the processor underneath. Every language needs that.</li>
+<li><strong>What you trust is true.</strong> A program can call a C library, drive hardware or build its own way of sharing data between threads. The checker can’t vouch for those. It has to <a href="proof.html#what-cant-be-checked">say so openly</a>, and what it says has to be right.</li>
+</ul>
+<h2 id="the-list">The list</h2>
+<div class="tabs"><figure class="pane rejected"><h3>Buffer</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">f</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(s: [<span class="r">'a</span> <span class="t">u8</span>], i: <span class="t">usize</span>) <span class="o">-&gt;</span> <span class="t">u8</span> {
+<mark>  <span class="k">return</span> s[i];</mark>
+}</code></pre><figcaption><p>Nothing says <code>i</code> is inside <code>s</code>.</p></figcaption></figure><figure class="pane rejected"><h3>Freed</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);
+  <span class="k">let</span> p: <span class="o">*</span><span class="k">mut</span> <span class="r">'a</span> <span class="t">i32</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">alloc</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">i32</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">7i32</span>);
+  <span class="t">Arena</span>::<span class="f">free</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(a);
+<mark>  <span class="k">return</span> p.<span class="o">*</span>;</mark>
+}</code></pre><figcaption><p><code>p</code> points into <code>a</code>, and <code>a</code> is gone.</p></figcaption></figure><figure class="pane rejected"><h3>Lock</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Desk</span> { left: <span class="t">u32</span> }
+
+<span class="k">fn</span> <span class="f">f</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span> <span class="f">rank</span>(<span class="n">1</span>)<span class="o">&gt;</span>(d: <span class="o">*</span><span class="k">guarded</span>(<span class="r">'L</span>) <span class="r">'r</span> <span class="t">Desk</span>) <span class="o">-&gt;</span> <span class="t">u32</span> {
+<mark>  <span class="k">return</span> d.<span class="o">*</span>.left;</mark>
+}</code></pre><figcaption><p>The data is protected by the lock <code>'L</code>, and nobody has taken it.</p></figcaption></figure><figure class="pane rejected"><h3>Error</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+<mark>  stream.<span class="f">write_stdout</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(sys, <span class="s">"Saved\n"</span>);</mark>
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>Writing can fail, and nobody looks at the answer.</p></figcaption></figure></div>
+
+<p>All four are refused, at the marked line. The same goes for everything that follows.</p>
+<h3 id="memory">Memory</h3>
+<table>
+<thead>
+<tr>
+<th>The bug</th>
+<th>Why it can’t happen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Buffer overflow</strong>: reading or writing outside a buffer</td>
+<td>Every index is proved or tested.</td>
+</tr>
+<tr>
+<td><strong>Use after free</strong>, and pointers to data that’s gone</td>
+<td>A pointer’s type says <a href="memory.html">how long its data lives</a>.</td>
+</tr>
+<tr>
+<td><strong>Double free</strong></td>
+<td>An arena can be freed only once.</td>
+</tr>
+<tr>
+<td><strong>Null pointer</strong></td>
+<td>A pointer always points at something. One that may be missing is an <code>Option</code>, and you have to look first.</td>
+</tr>
+<tr>
+<td><strong>Uninitialised memory</strong></td>
+<td>A variable can’t be declared without a value.</td>
+</tr>
+<tr>
+<td><strong>Type confusion</strong>: treating data as something it isn’t</td>
+<td>Nothing can be reinterpreted as a kind of value it might not be.</td>
+</tr>
+<tr>
+<td><strong>Writing to read-only data</strong></td>
+<td>Permission to write is part of the type.</td>
+</tr>
+</tbody>
+</table>
+<p>These are the bugs attackers like best, because they let the <em>data</em> a program reads take over the <em>program</em>.</p>
+<h3 id="numbers">Numbers</h3>
+<table>
+<thead>
+<tr>
+<th>The bug</th>
+<th>Why it can’t happen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Accidental overflow</strong></td>
+<td>The result is proved to fit, or tested. Wrapping around has its own operator, <code>+%</code>.</td>
+</tr>
+<tr>
+<td><strong>Division by zero</strong></td>
+<td>The same: proved or tested.</td>
+</tr>
+<tr>
+<td><strong>Shifting too far</strong></td>
+<td>The same again.</td>
+</tr>
+<tr>
+<td><strong>Silent conversion</strong> between number types</td>
+<td>Every conversion is written out by name.</td>
+</tr>
+</tbody>
+</table>
+<p>A wrong number rarely crashes anything. It becomes a price, a length or a dose, and moves on.</p>
+<h3 id="threads">Threads</h3>
+<table>
+<thead>
+<tr>
+<th>The bug</th>
+<th>Why it can’t happen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Data race</strong>: two threads touch the same data at once, and one is changing it</td>
+<td>Threads can share only data that’s read-only, protected by a lock or made for sharing.</td>
+</tr>
+<tr>
+<td><strong>Forgetting the lock</strong></td>
+<td>Protected data can’t be reached unless its lock is held.</td>
+</tr>
+<tr>
+<td><strong>Forgetting to unlock</strong></td>
+<td>A function can’t return with a lock its declaration doesn’t mention.</td>
+</tr>
+<tr>
+<td><strong>Locks taken in a circle</strong>, each thread waiting for the next</td>
+<td>Locks are numbered, and can only be taken in rising order.</td>
+</tr>
+</tbody>
+</table>
+<p>These are the hardest bugs to find by testing. A race can pass a thousand test runs and fail on a customer’s machine.</p>
+<h3 id="everyday-slips">Everyday slips</h3>
+<table>
+<thead>
+<tr>
+<th>The bug</th>
+<th>Why it can’t happen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ignored error</strong></td>
+<td>A result has to be used, or thrown away in plain sight.</td>
+</tr>
+<tr>
+<td><strong>Forgotten case</strong></td>
+<td>A <code>match</code> has to cover every possibility.</td>
+</tr>
+<tr>
+<td><strong>Hidden side effect</strong></td>
+<td>There are no global variables, and the outside world has to be <a href="system.html">handed over</a>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="four-ways-to-handle-a-bug">Four ways to handle a bug</h2>
+<p>ZAPT isn’t the first safe language, and “safe” means different things in different places. When a program contains a bug, a language can do one of four things:</p>
+<ul>
+<li><strong>Refuse it.</strong> The program is never built.</li>
+<li><strong>Stop.</strong> The program runs, reaches the bug and stops there.</li>
+<li><strong>Carry on</strong> with a wrong value.</li>
+<li><strong>Anything.</strong> The language makes no promise about what happens next.</li>
+</ul>
+<p>Stopping is far better than carrying on, but it still happens in front of the user. Take adding one to the largest number that fits:</p>
+<div class="tabs"><figure class="pane"><h3>Java</h3><pre tabindex="0"><code>static int next(int a) {
+    return a + 1;
+}</code></pre><figcaption><p><strong>Carries on.</strong> The answer is −2147483648.</p></figcaption></figure><figure class="pane"><h3>Go</h3><pre tabindex="0"><code>func next(a uint32) uint32 {
+    return a + 1
+}</code></pre><figcaption><p><strong>Carries on.</strong> The answer is 0.</p></figcaption></figure><figure class="pane"><h3>Rust</h3><pre tabindex="0"><code>fn next(a: u32) -&gt; u32 {
+    a + 1
+}</code></pre><figcaption><p><strong>Stops</strong> in a debug build. <strong>Carries on</strong> with 0 in a normal release build.</p></figcaption></figure><figure class="pane rejected"><h3>ZAPT</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">next</span>(a: <span class="t">u32</span>) <span class="o">-&gt;</span> <span class="t">u32</span> {
+<mark>  <span class="k">return</span> a <span class="o">+</span> <span class="n">1u32</span>;</mark>
+}</code></pre><figcaption><p><strong>Refused</strong>, until you prove that the result fits, test it, or ask for it to wrap around.</p></figcaption></figure></div>
+
+<h2 id="side-by-side">Side by side</h2>
+<p><a href="https://github.com/AdaCore/spark2014">SPARK</a> is the closest relative here. It’s a part of the Ada language with tools that prove programs correct, and it’s used where failure is expensive, such as in aircraft.</p>
+<p>The table shows what you get by default, in ordinary code. For Rust that means code without <code>unsafe</code>. For SPARK it means a program whose checks have all been proved.</p>
+<div class="matrix" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>The bug</th>
+<th>C</th>
+<th>Java</th>
+<th>Go</th>
+<th>Rust</th>
+<th>SPARK</th>
+<th>ZAPT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Outside a buffer</td>
+<td class="bad">Anything</td>
+<td class="partly">Stops</td>
+<td class="partly">Stops</td>
+<td class="partly">Stops</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Use after free</td>
+<td class="bad">Anything</td>
+<td class="good">Can’t arise</td>
+<td class="good">Can’t arise</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Null pointer</td>
+<td class="bad">Anything</td>
+<td class="partly">Stops</td>
+<td class="partly">Stops</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Uninitialised variable</td>
+<td class="bad">Anything</td>
+<td class="good">Refused</td>
+<td class="good">Can’t arise</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Overflow</td>
+<td class="bad">Anything, if signed</td>
+<td class="bad">Carries on</td>
+<td class="bad">Carries on</td>
+<td class="bad">Carries on, in release</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Division by zero</td>
+<td class="bad">Anything</td>
+<td class="partly">Stops</td>
+<td class="partly">Stops</td>
+<td class="partly">Stops</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Data race</td>
+<td class="bad">Anything</td>
+<td class="bad">Carries on</td>
+<td class="bad">Anything</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Locks in a circle</td>
+<td class="bad">Hangs</td>
+<td class="bad">Hangs</td>
+<td class="bad">Hangs</td>
+<td class="bad">Hangs</td>
+<td class="partly">Only on one core</td>
+<td class="good">Refused</td>
+</tr>
+<tr>
+<td>Memory never freed</td>
+<td class="bad">Can happen</td>
+<td class="bad">Can happen</td>
+<td class="bad">Can happen</td>
+<td class="bad">Can happen</td>
+<td class="good">Refused</td>
+<td class="bad">Can happen</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>“Can’t arise”</strong> means the language leaves no room for it. Java and Go free memory only when nothing can reach it, and Go sets every variable to zero.</li>
+<li><strong>“Refused”</strong> for an index, an overflow or a division means “until it’s proved or tested”. If you choose to test, you also choose what happens when the test fails.</li>
+<li><strong>“Only on one core”</strong> is how far SPARK’s manual goes. Its rule for locks relies on the order in which one processor core runs the threads, so it doesn’t cover a machine with several.</li>
+<li><strong>Go’s data races</strong> get the strictest word because its <a href="https://go.dev/ref/mem">memory model</a> warns that some of them can corrupt memory.</li>
+</ul>
+<h2 id="what-each-one-does-best">What each one does best</h2>
+<p><strong>Java and Go</strong> get memory safety almost for nothing. The programmer never thinks about when to free anything. The price is a garbage collector running beside the program, and most other mistakes surface only when they happen.</p>
+<p><strong>Rust</strong> showed that a language can have memory safety and freedom from data races <em>without</em> a garbage collector, and made that popular. Many of its ideas are in ZAPT, starting with <code>Option</code> and <code>match</code>. The difference is what’s left for later. An index that’s too large stops a Rust program, and overflow is, in <a href="https://doc.rust-lang.org/reference/behavior-not-considered-unsafe.html">Rust’s own words</a>, an error that isn’t considered unsafe. You can switch overflow tests on for release builds too.</p>
+<p><strong>SPARK</strong> goes further than ZAPT in places. It also finds memory that’s never freed and functions that never finish, and it has a richer language for saying what a program should do. It has decades of use behind it. The two part ways when a proof can’t be found:</p>
+<ul>
+<li><strong>SPARK</strong> searches for one. If the search fails, you get a warning, and it may not be clear whether the code is wrong or the search gave up. A person then decides whether to help it along, keep a test or sign the warning off.</li>
+<li><strong>ZAPT</strong> never makes you wait for a proof. Can’t show that an index, a sum or a division is safe? Write the test, and that question is settled.</li>
+</ul>
+<blockquote>
+<p>In ZAPT, a missing proof costs you a test. It never costs you the guarantee.</p>
+</blockquote>
+<p>Nothing is left as a warning for somebody to ignore. And because ZAPT’s checker confirms evidence instead of searching for it, the same program gets the same answer on every machine. The author can find that evidence with <a href="tools.html#the-prover">any tool they like</a>.</p>
+<p><strong>ZAPT</strong> puts these guarantees in one small language, and none of them is optional. There’s no level to choose and no release build that drops the tests. That asks more of the author than most people would put up with. <a href="why.html">An agent doesn’t mind</a>.</p>
+<h2 id="every-language-has-a-way-out">Every language has a way out</h2>
+<p>Sooner or later a program has to call C or touch hardware, so each of these languages lets you step outside its rules. What matters is whether you can tell where that was done.</p>
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>The way out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java</td>
+<td>Native code, and a few special classes</td>
+</tr>
+<tr>
+<td>Go</td>
+<td>A package named <code>unsafe</code>, and calls to C</td>
+</tr>
+<tr>
+<td>Rust</td>
+<td><code>unsafe</code>, anywhere in a function. A library can forbid it for itself.</td>
+</tr>
+<tr>
+<td>SPARK</td>
+<td>A check can be justified by hand, or a fact assumed</td>
+</tr>
+<tr>
+<td>ZAPT</td>
+<td><code>unverified</code> in a module’s first line, saying what is trusted</td>
+</tr>
+</tbody>
+</table>
+<p>In ZAPT the way out is also narrow. A module trusted to call C still has to answer for every index and every addition. And the tools collect all of these claims, for the whole program, into <a href="proof.html#what-cant-be-checked">one list</a>.</p>
+<h2 id="where-zapt-goes-further">Where ZAPT goes further</h2>
+<p>SPARK showed long ago that ordinary programs can be proved free of whole classes of bugs. Few projects do it, because people have to do the proving and that takes time. Agents change the price.</p>
+<blockquote>
+<p>SPARK showed that it works. Agents make it affordable.</p>
+</blockquote>
+<p>That lets ZAPT ask for more, and give more back.</p>
+<h3 id="the-same-rules-all-the-way-down">The same rules all the way down</h3>
+<p>Operating systems and device drivers have mostly been written in C. Rust and SPARK can do that work too. In Rust, though, the code closest to the hardware is where <code>unsafe</code> tends to gather.</p>
+<p>In ZAPT, one language covers a command-line tool, a driver and <a href="system.html">a program that runs with no operating system at all</a>. A driver has to say what it believes about its device. Everything else in it is checked like any other code, down to the last index and addition.</p>
+<h3 id="you-can-see-what-a-function-can-touch">You can see what a function can touch</h3>
+<p>A function that isn’t given <code>sys</code> can’t open a file, use the network or start a program. You learn that from its first line, <em>without reading the rest</em>. In most languages, any function might do any of those things.</p>
+<p>That matters most for code you didn’t write. When agents do the writing, that’s most of it.</p>
+<h3 id="safety-that-makes-programs-faster">Safety that makes programs faster</h3>
+<p>Java, Go and Rust test an index while the program runs, unless the compiler can work out that the test isn’t needed. In ZAPT the author can prove it, and <a href="performance.html">the test is gone</a>. SPARK can do the same.</p>
+<h3 id="a-short-list-of-what-you-trust">A short list of what you trust</h3>
+<p>An audit usually starts with a question nobody can answer: <em>where should we look?</em> ZAPT’s <a href="proof.html#what-cant-be-checked">risk map</a> answers it for the whole program, with every claim the checker had to take on trust.</p>
+<h3 id="the-declaration-is-enough">The declaration is enough</h3>
+<p>To call a function, you need its declaration and nothing else. It says what the function requires, what it returns, what memory it uses and whether it may wait. An agent can work on one corner of a large program without loading the rest.</p>
+<h3 id="and-a-few-more">And a few more</h3>
+<ul>
+<li><strong>Every order of events.</strong> The <a href="tools.html#the-interpreter">interpreter</a> can try all the orders in which a small program’s threads might run. Go and Rust have separate tools for parts of this.</li>
+<li><strong>Memory that goes all at once.</strong> A program frees a whole group of data at a moment it chooses, with no garbage collector. C, Zig and Rust programs can do that too. Here it’s checked.</li>
+<li><strong>No hidden costs.</strong> If something allocates, copies or calls a function, it’s written in the source. Zig has the same aim.</li>
+<li><strong>Refusals that help.</strong> Each one names the line and what’s missing, and often the exact repair.</li>
+</ul>
+<h2 id="what-isnt-on-the-list">What isn’t on the list</h2>
+<ul>
+<li><strong>Wrong answers.</strong> The checker confirms what a function says about itself. It can’t know whether that’s what you wanted.</li>
+<li><strong>Running out.</strong> A program can use up its memory, or keep memory it no longer needs.</li>
+<li><strong>Waiting for ever.</strong> Locks can’t be taken in a circle, but a thread can still wait for something that never comes. A loop can go on for ever too.</li>
+<li><strong>Stopping on purpose.</strong> If the author wrote a <code>check</code> and it fails, the program stops there.</li>
+<li><strong>Bad timing.</strong> Without a single data race, two threads can still <a href="tools.html#the-interpreter">sell the same ticket twice</a>.</li>
+<li><strong>Reused space.</strong> If a program hands a piece of memory from one job to the next, an old pointer to it sees the new job’s data. It’s always a proper value of the right type, but it may be the wrong one.</li>
+</ul>
+<p>For these you still need tests, and somebody who knows what the program is for. The guarantees leave more time for that.</p>
+<blockquote>
+<p>Nobody has to spend a review looking for a missing bounds check.</p>
+</blockquote>
+<p><a href="proof.html">Prove it or check it</a> explains how the checker decides, with examples.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

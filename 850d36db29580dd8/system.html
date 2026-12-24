@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The operating system is a parameter · ZAPT</title>
+<meta name="description" content="Most programs can do anything, from anywhere. In ZAPT a function can use the outside world only if somebody hands it over.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" aria-current="page">Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="blog.html">Blog</a> / The environment</small>
+<h1>The operating system is a parameter</h1><p>Most programs can do anything, from anywhere. In ZAPT a function can use the outside world only if somebody hands it over.</p></div>
+<canvas width="720" height="480" data-art="system" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#one-value-called-sys">One value called sys</a><a href="#what-you-can-tell-at-a-glance">What you can tell at a glance</a><a href="#take-the-operating-system-away">Take the operating system away</a><a href="#who-may-touch-the-hardware">Who may touch the hardware?</a><a href="#holding-off-an-interrupt">Holding off an interrupt</a><a href="#what-it-costs">What it costs</a><a href="#ask-for-what-you-need">Ask for what you need</a>
+</aside>
+<article><p>You use a small library that computes checksums. It takes some bytes and returns a number. One day you update it, and the new version also reads your environment variables and sends them to a stranger.</p>
+<p>What changed in the declaration? Nothing. It still takes bytes and returns a number. In most languages, any function can open a file, read the clock or connect to the network whenever it likes. To find out whether it does, you read its code, and the code of everything it calls.</p>
+<p>With people writing the code, we relied on trust and reputation. Agents write far more code than people did, and pull in more of it from elsewhere. We’d like something firmer.</p>
+<h2 id="one-value-called-sys">One value called sys</h2>
+<p>In ZAPT, <strong>access to the operating system is a value</strong>. The system hands it to <code>main</code> when the program starts.</p>
+<pre><code><span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span>
+</code></pre>
+<p><code>sys</code> stands for everything outside the program: files, the network, the clock, other processes, even fresh memory. The <code>'static</code> says it stays valid for the whole run.</p>
+<p><strong>There is no other way in.</strong> If <code>main</code> wants another function to print something, it passes <code>sys</code> along. A function that doesn’t receive it has no way to ask.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">log</span>(msg: [<span class="r">'static</span> <span class="t">u8</span>]) {
+  <span class="k">let</span> _: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span>
+<mark>    stream.<span class="f">write_stderr</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(sys, msg);</mark>
+}</code></pre><figcaption><p>Nobody gave this function <code>sys</code>, so the name means nothing here.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><mark><span class="k">fn</span> <span class="f">log</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>, msg: [<span class="r">'static</span> <span class="t">u8</span>]) {</mark>
+  <span class="k">let</span> _: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span>
+    stream.<span class="f">write_stderr</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(sys, msg);
+}</code></pre><figcaption><p>Now the declaration tells every caller that it uses the system.</p></figcaption></figure><figure class="pane rejected"><h3>No hiding it</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Logger</span> {
+<mark>  sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>,</mark>
+  verbose: <span class="t">bool</span>,
+}</code></pre><figcaption><p><code>sys</code> can’t be stored in a struct. It has to stay visible in declarations.</p></figcaption></figure></div>
+
+<p>The third tab matters more than it looks. If <code>sys</code> could be tucked inside a <code>Logger</code>, you’d have to know the contents of every struct to know what a function can do. So it can’t be. </p>
+<blockquote>
+<p>You look at the parameters, and either <code>sys</code> is there or it isn’t.</p>
+</blockquote>
+<p><strong>Global variables</strong> are missing for the same reason. A function that could change one would have an effect its declaration doesn’t mention.</p>
+<h2 id="what-you-can-tell-at-a-glance">What you can tell at a glance</h2>
+<p>Here are three declarations. Assume you know nothing else about them.</p>
+<pre><code><span class="k">fn</span> <span class="f">checksum</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(data: [<span class="r">'a</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">u32</span>
+
+<span class="k">fn</span> <span class="f">read_stdin</span><span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>, buf: [<span class="k">mut</span> <span class="r">'b</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span>
+
+<span class="k">fn</span> <span class="f">log</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>, msg: [<span class="r">'static</span> <span class="t">u8</span>])
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Uses the system?</th>
+<th>Changes your data?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>checksum</code></td>
+<td>No</td>
+<td>No, the slice is read-only</td>
+</tr>
+<tr>
+<td><code>read_stdin</code></td>
+<td>It can</td>
+<td>Only <code>buf</code>, which you gave it to fill</td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td>It can</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>Go back to the library update. For the new <code>checksum</code> to send anything anywhere, it would need <code>sys</code>. Its declaration would have to change, every call to it would stop compiling, and somebody would ask why a checksum needs the operating system.</p>
+<p>There’s a second benefit. A function like <code>checksum</code> can’t read the clock, the environment or a file, so <strong>its result depends only on what you pass in</strong>. Give it the same input and you get the same answer, today and next year. That makes it easy to test, and it makes a failure easy to reproduce.</p>
+<h2 id="take-the-operating-system-away">Take the operating system away</h2>
+<p>What happens when there is no operating system? A microcontroller hasn’t got one. A kernel <em>is</em> one.</p>
+<p>Almost nothing changes. The program receives a different value, called <strong><code>machine</code></strong>.</p>
+<div class="tabs"><figure class="pane "><h3>PC</h3><pre tabindex="0"><code><span class="k">module</span> pc <span class="f">target</span>(arch <span class="o">=</span> x86_64);
+
+<span class="k">import</span> machine.board.qemu_q35;
+
+<span class="k">fn</span> <span class="f">main</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  qemu_q35.<span class="f">console_write</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(machine, <span class="s">"Hello from a PC\n"</span>);
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>Boots directly on a 64-bit PC and writes to its serial port.</p></figcaption></figure><figure class="pane "><h3>64-bit Arm</h3><pre tabindex="0"><code><span class="k">module</span> arm <span class="f">target</span>(arch <span class="o">=</span> aarch64);
+
+<span class="k">import</span> machine.board.qemu_virt;
+
+<span class="k">fn</span> <span class="f">main</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  qemu_virt.<span class="f">console_write</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(machine, <span class="s">"Hello from 64-bit Arm\n"</span>);
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>The same program for a 64-bit Arm board.</p></figcaption></figure><figure class="pane "><h3>Microcontroller</h3><pre tabindex="0"><code><span class="k">module</span> micro <span class="f">target</span>(arch <span class="o">=</span> thumbv7m);
+
+<span class="k">import</span> machine.board.qemu_mps2;
+
+<span class="k">fn</span> <span class="f">main</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  qemu_mps2.<span class="f">console_write</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(machine, <span class="s">"Hello from a microcontroller\n"</span>);
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>And for a Cortex-M3, a small 32-bit chip.</p></figcaption></figure></div>
+
+<p>Each of these is a complete program. There is no kernel underneath and no C library. A short start-up routine that comes with the board sets up a stack, then calls <code>main</code> with <code>machine</code> in hand. We run all three in an emulator.</p>
+<p><strong>The two values never meet.</strong> A program for a bare board can’t name <code>sys</code>, because there’s no system behind it. A program for Linux can’t name <code>machine</code>, because the kernel owns the hardware.</p>
+<p>The rest of the language comes along unchanged. Arenas work the same way, except that the first one is made from <code>machine</code> instead of <code>sys</code>. The checker is just as strict. An array index in a timer driver gets the same scrutiny as one in a web server.</p>
+<h2 id="who-may-touch-the-hardware">Who may touch the hardware?</h2>
+<p>There’s one real difference down here. An operating system stands between a program and the devices. On bare hardware, <em>nothing does</em>.</p>
+<p>Write the wrong number to the wrong device register and it may overwrite memory you’re using, and no rule about pointers can prevent it. No checker can know which addresses are safe either. That depends on the board on your desk.</p>
+<p>So ZAPT divides the work into three layers.</p>
+<figure class="layers">
+<div><strong>Your program</strong><span>Prints a message. Checked.</span></div>
+<div><strong>The driver</strong><span>Knows how a serial port works. Checked.</span></div>
+<div><strong>The claim</strong><span>Says where this board’s serial port is. Trusted.</span></div>
+<figcaption>Only the bottom layer touches the hardware</figcaption>
+</figure>
+
+<p>The bottom layer is a <strong>claim</strong>: “the serial port is here, and touching it does no harm.” The checker can’t confirm that, so a module that makes a claim has to say <code>unverified(machine)</code> in its first line. Without those words it can’t touch the hardware at all.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><mark><span class="k">import</span> machine.x86_64.privileged;</mark>
+
+<span class="k">fn</span> <span class="f">main</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  privileged.<span class="f">out8</span>(machine, <span class="n">0x3F8u16</span>, <span class="n">72u8</span>);
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>An ordinary module can’t reach for the hardware.</p></figcaption></figure><figure class="pane "><h3>The claim</h3><pre tabindex="0"><code><mark><span class="k">module</span> com1 <span class="f">target</span>(arch <span class="o">=</span> x86_64) <span class="k">unverified</span>(machine);</mark>
+
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">com1_read</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>, reg: <span class="t">Reg</span>) <span class="o">-&gt;</span> <span class="t">u8</span> {
+  <span class="k">return</span> privileged.<span class="f">in8</span>(machine, <span class="f">port</span>(reg));
+}
+
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">com1_write</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>, reg: <span class="t">Reg</span>, value: <span class="t">u8</span>) {
+  privileged.<span class="f">out8</span>(machine, <span class="f">port</span>(reg), value);
+}</code></pre><figcaption><p>Two small functions: read a register, write a register.</p></figcaption></figure><figure class="pane "><h3>The program</h3><pre tabindex="0"><code><span class="k">import</span> com1.com1_read;
+<span class="k">import</span> com1.com1_write;
+<span class="k">import</span> machine.dev.ns16550;
+
+<span class="k">fn</span> <span class="f">main</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  ns16550.<span class="f">write_all</span>::<span class="o">&lt;</span><span class="r">'static</span>, <span class="k">fn</span> <span class="f">com1_read</span>, <span class="k">fn</span> <span class="f">com1_write</span><span class="o">&gt;</span>(
+    machine, <span class="s">"Hello from my own port\n"</span>
+  );
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>It passes the claim to a driver from the library.</p></figcaption></figure></div>
+
+<p>The third tab shows how the layers fit. The library’s driver knows how to talk to this kind of serial chip, but it doesn’t know where the chip is. The program hands it two functions, one to read a register and one to write one. The driver can reach that device’s registers and no others.</p>
+<p>By now the pattern should look familiar. <code>main</code> is given the machine, the driver is given a device, and each can use only what it received.</p>
+<p>It also tells you where to look. If a board misbehaves, or you’re reviewing a new driver, the code that has to be taken on trust is short, and it sits in modules that announce themselves. A person can read those against the hardware manual.</p>
+<h2 id="holding-off-an-interrupt">Holding off an interrupt</h2>
+<p>One more example, because it’s where kernel code so often goes wrong.</p>
+<p>An interrupt can stop your code between any two instructions and run something else. When several steps must happen together, you switch interrupts off, do the work and switch them back on. In C these are separate calls, and the classic bug is an early return that skips the last one. The machine then sits there, deaf.</p>
+<p>In ZAPT you <strong>hand over the work</strong> instead.</p>
+<div class="panes"><figure class="pane "><h3>Interrupts off for exactly this function</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Clock</span> { minutes: <span class="t">u32</span>, seconds: <span class="t">u32</span> }
+
+<span class="c">// Runs with interrupts off, so nothing sees a half-updated clock.</span>
+<span class="k">fn</span> <span class="f">next_minute</span><span class="o">&lt;</span><span class="r">'c</span><span class="o">&gt;</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>, clock: <span class="o">*</span><span class="k">mut</span> <span class="r">'c</span> <span class="t">Clock</span>) {
+  clock.<span class="o">*</span>.seconds <span class="o">=</span> <span class="n">0u32</span>;
+  clock.<span class="o">*</span>.minutes <span class="o">=</span> clock.<span class="o">*</span>.minutes <span class="o">+%</span> <span class="n">1u32</span>;
+}
+
+<span class="k">fn</span> <span class="f">main</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">var</span> clock: <span class="t">Clock</span> <span class="o">=</span> <span class="t">Clock</span> { minutes: <span class="n">0u32</span>, seconds: <span class="n">59u32</span> };
+  qemu_q35.<span class="f">critical</span>::<span class="o">&lt;*</span><span class="k">mut</span> <span class="r">'frame</span> <span class="t">Clock</span>, <span class="k">fn</span> <span class="f">next_minute</span>::<span class="o">&lt;</span><span class="r">'frame</span><span class="o">&gt;&gt;</span>(
+    machine, <span class="o">&amp;</span>clock
+  );
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p><code>critical</code> switches interrupts off, runs <code>next_minute</code> and restores them.</p></figcaption></figure></div>
+
+<p>There is no separate “switch back on” to forget. Ordinary code may switch interrupts <em>off</em>, since that can’t corrupt memory. It may not switch them <em>on</em>, because that could break into someone else’s critical section.</p>
+<h2 id="what-it-costs">What it costs</h2>
+<p><strong>You pass <code>sys</code> around.</strong> A function deep in the program that needs to print must be given it by its caller, and by that caller’s caller. People find this tedious, which is why most languages avoid it. Agents don’t mind.</p>
+<p><strong>It is all or nothing for now.</strong> A declaration tells you <em>whether</em> a function can use the operating system, but not which part. A function that is given <code>sys</code> to print a line could also delete a file.</p>
+<p><strong>Some things are still taken on trust</strong>: the claims about a board, and any C code the program calls. The checker can’t vouch for those. What it can do is make them say so at the top of the module, where you’ll see it.</p>
+<h2 id="ask-for-what-you-need">Ask for what you need</h2>
+<p>Passing authority explicitly is an old idea in secure systems. It never became the everyday way to program, because it asks the author to write down something that seems obvious at the time: <em>of course</em> this function prints.</p>
+<p>To the next reader, it isn’t obvious. An agent opening the code for the first time has no idea which functions reach the outside world, and neither does the person reviewing its work. In ZAPT they look at the parameters. That’s as true for a web server as for a program that starts when the power comes on.</p>
+<p>Memory is handed out in the same way. <a href="memory.html">A lifetime for every pointer</a> tells that half of the story.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

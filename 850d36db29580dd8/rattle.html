@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome, Rattle · ZAPT</title>
+<meta name="description" content="Anthropic has released a verified language for code that AI writes. We think that&#39;s good news, and it&#39;s a good moment to say where ZAPT stands.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" aria-current="page">Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="blog.html">Blog</a> / News</small>
+<h1>Welcome, Rattle</h1><p>Anthropic has released a verified language for code that AI writes. We think that&#39;s good news, and it&#39;s a good moment to say where ZAPT stands.</p></div>
+<canvas width="720" height="480" data-art="rattle" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#what-we-share">What we share</a><a href="#where-we-differ">Where we differ</a><a href="#our-goal-the-code-that-already-exists">Our goal: the code that already exists</a><a href="#many-hands">Many hands</a>
+</aside>
+<article><p>On 17 December 2026 Anthropic released <a href="https://github.com/anthropics/rattle">Rattle</a> as a research preview. It's a Rust-like language whose programs carry contracts and proofs, checked all the way down to the bytes of the x86 executable. The release says plainly why it exists: when language models write most code, formal verification becomes a critical technology for keeping software correct and secure.</p>
+<p>We agree, and ZAPT has been built on the same belief for some time, together with industrial partners and on their real code. We had planned to say more once the source was ready. Rattle's arrival brings that forward, so this post is a short introduction. More is to come.</p>
+<h2 id="what-we-share">What we share</h2>
+<p>When a team with Anthropic's resources reaches the same conclusion, it's encouraging. Rattle and ZAPT start from the same three ideas:</p>
+<ul>
+<li><strong>The agent writes the program</strong>, so a language can ask for far more detail than a person would happily type.</li>
+<li><strong>Contracts belong in the signature.</strong> Both languages write <code>requires</code> and <code>ensures</code> on functions, and callers have to meet them.</li>
+<li><strong>Agents learn the language from their context.</strong> Both projects ship skills that teach an agent the language at the start of a session.</li>
+</ul>
+<p>Rattle's demonstrations are impressive: a verified zlib that decompresses faster than libdeflate in early benchmarks, a verified compiler whose theorem fits on one line, and a model of x86 that boots Linux. It is serious work, and we expect to learn from it.</p>
+<h2 id="where-we-differ">Where we differ</h2>
+<p>The two languages aim at different points.</p>
+<p><strong>Rattle aims at full correctness.</strong> Its contracts are written in AnTT, a dependently typed proof assistant, and they can state what a program computes, not only that it is safe. Its backend is verified, so the proof carries through to the machine code.</p>
+<p><strong>ZAPT aims at safety for every program, at a predictable cost.</strong> The checker asks a fixed set of questions about every operation: does this sum fit, is this index inside the slice, is this pointer's region still alive? It doesn't prove that a program computes the right answer. That remains the job of specifications and tests.</p>
+<p>That choice leads to a few concrete differences:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Rattle</th>
+<th>ZAPT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What is proved</td>
+<td>Functional correctness, when you write the specification</td>
+<td>Safety of each operation: no undefined behaviour</td>
+</tr>
+<tr>
+<td>Without a proof</td>
+<td>Rattle makes no guarantees for a program built without proofs</td>
+<td>Every obligation has a <a href="proof.html">version that tests</a> while the program runs, so the program is still safe</td>
+</tr>
+<tr>
+<td>The checker</td>
+<td>A proof assistant with a rich type theory</td>
+<td>Deterministic rules over a small fact language, with no proof search. Any tool may find the evidence; the checker only validates it</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Rust's ownership and borrowing</td>
+<td><a href="memory.html">Arenas with a lifetime for every pointer</a>. Single-threaded code needs no ownership annotations</td>
+</tr>
+<tr>
+<td>Authority</td>
+<td>Contracts can say which system calls a function makes</td>
+<td><a href="system.html">The operating system is a parameter</a>, so a function's reach is in its signature</td>
+</tr>
+<tr>
+<td>Code that can't be checked</td>
+<td><code>unsafe</code> blocks, covered by proofs</td>
+<td>Whole modules marked exempt, which form the program's risk map</td>
+</tr>
+<tr>
+<td>The compiler</td>
+<td>Verified backends</td>
+<td>An ordinary LLVM backend, which is trusted</td>
+</tr>
+</tbody>
+</table>
+<p>In short, Rattle reaches deeper. ZAPT is meant to cover more code with less effort, and to keep the effort predictable.</p>
+<h2 id="our-goal-the-code-that-already-exists">Our goal: the code that already exists</h2>
+<p>Most software that matters is already written, in C, C++, Rust, Go and Java. ZAPT is built for agents to <strong>translate</strong> that code, keep its behaviour and its interfaces, and make every risky operation answer for itself. Where a faithful translation is rejected, the source often turns out to have a bug, and that alone has made the work useful to the people we work with. Where something can't be checked yet, it is listed rather than hidden.</p>
+<p>That's why the proofs are deliberately modest. A team translating a large project needs every function to check in seconds, and needs a clear answer when a proof can't be found: test it while the program runs, and move on.</p>
+<h2 id="many-hands">Many hands</h2>
+<p>Rattle isn't the first project in this direction, and ZAPT isn't either. SPARK has verified Ada for decades. Dafny, Verus, F* and Low*, ATS and Idris each showed parts of the way, and CompCert showed that a compiler itself can be proved correct. Rattle's own acknowledgements run to a long list. The <a href="https://news.ycombinator.com/item?id=50953345">Hacker News discussion</a> of Rattle's release drew several more independent languages with similar aims.</p>
+<p>That breadth is the best sign that the idea is right. Different projects will settle at different points between depth of proof and breadth of use, and the field is better for having several of them.</p>
+<p>ZAPT's source isn't public yet. Over the coming weeks we'll publish more about how it works and what we've learned from translating real projects. The <a href="language.html">language tutorial</a> and the rest of the <a href="blog.html">blog</a> are the place to start.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prove it or check it · ZAPT</title>
+<meta name="description" content="Every risky operation has to be shown safe, or tested while the program runs. There is no third choice.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" aria-current="page">Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="blog.html">Blog</a> / Proof</small>
+<h1>Prove it or check it</h1><p>Every risky operation has to be shown safe, or tested while the program runs. There is no third choice.</p></div>
+<canvas width="720" height="480" data-art="proof" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#every-operation-asks-a-question">Every operation asks a question</a><a href="#finding-a-proof-and-checking-one">Finding a proof and checking one</a><a href="#what-cant-be-checked">What can’t be checked</a><a href="#a-different-kind-of-review">A different kind of review</a><a href="#what-it-doesnt-give-you">What it doesn’t give you</a><a href="#known-tested-or-claimed">Known, tested or claimed</a>
+</aside>
+<article><p>Finding the middle of two numbers is a classic exercise. Add them and divide by two.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">middle</span>(low: <span class="t">u32</span>, high: <span class="t">u32</span>) <span class="o">-&gt;</span> <span class="t">u32</span> {
+<mark>  <span class="k">return</span> (low <span class="o">+</span> high) <span class="o">/</span> <span class="n">2u32</span>;</mark>
+}</code></pre><figcaption><p>With <code>low</code> at 4294967295 and <code>high</code> at 1, the sum doesn’t fit in 32 bits.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">middle</span>(low: <span class="t">u32</span>, high: <span class="t">u32</span>) <span class="o">-&gt;</span> <span class="t">u32</span> {
+  <span class="k">let</span> sum: <span class="t">u64</span> <span class="o">=</span> <span class="f">zext</span>::<span class="o">&lt;</span><span class="t">u64</span><span class="o">&gt;</span>(low) <span class="o">+</span> <span class="f">zext</span>::<span class="o">&lt;</span><span class="t">u64</span><span class="o">&gt;</span>(high);
+  <span class="k">return</span> <span class="f">trunc</span>::<span class="o">&lt;</span><span class="t">u32</span><span class="o">&gt;</span>(sum <span class="o">/</span> <span class="n">2u64</span>);
+}</code></pre><figcaption><p>The same sum in 64 bits always fits.</p></figcaption></figure></div>
+
+<p>The rejected version is what most of us would write. The same mistake sat in <a href="https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/">the binary search of Java’s standard library</a> for about <strong>nine years</strong>. It had been read by many good programmers and it passed its tests, because it takes an enormous array to make it fail.</p>
+<p>ZAPT refuses it the first time it’s checked. That isn’t because the checker knows about binary search. It’s because the checker asks the same dull question about every addition in every program: <em>how do you know this fits?</em></p>
+<h2 id="every-operation-asks-a-question">Every operation asks a question</h2>
+<p>Some operations have no sensible answer for some inputs. In C, what happens then is undefined, and the program carries on with whatever it got. In ZAPT each of these operations comes with a question, and the program isn’t accepted until every question has an answer.</p>
+<table>
+<thead>
+<tr>
+<th>You write</th>
+<th>The question</th>
+<th>The version that tests</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a + b</code></td>
+<td>Does the result fit the type?</td>
+<td><code>checked_add(a, b)</code></td>
+</tr>
+<tr>
+<td><code>s[i]</code></td>
+<td>Is <code>i</code> inside the slice?</td>
+<td><code>slice_get(s, i)</code></td>
+</tr>
+<tr>
+<td><code>a / b</code></td>
+<td>Is <code>b</code> something other than zero?</td>
+<td><code>if b != 0u32 { … }</code></td>
+</tr>
+<tr>
+<td><code>next(s, i, wide)</code></td>
+<td>Is what <code>next</code> requires true here?</td>
+<td><code>check(…)</code> before the call</td>
+</tr>
+</tbody>
+</table>
+<p>There are two ways to answer. You can <strong>show</strong> that nothing can go wrong, or you can <strong>test</strong> for it while the program runs. Here is the first byte of some text, which might be empty.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">first</span>(s: [<span class="r">'static</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">u8</span> {
+<mark>  <span class="k">return</span> s[<span class="n">0usize</span>];</mark>
+}</code></pre><figcaption><p>Nothing says the text has a first byte.</p></figcaption></figure><figure class="pane accepted"><h3>Proved</h3><pre tabindex="0"><code><span class="c">// The caller must show that the slice isn't empty.</span>
+<span class="k">fn</span> <span class="f">first</span>(s: [<span class="r">'static</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">u8</span>
+  <span class="k">requires</span> (<span class="n">0usize</span> <span class="o">&lt;</span> s.len)
+{
+  <span class="k">return</span> s[<span class="n">0usize</span>];
+}</code></pre><figcaption><p>No test in the compiled program. Each caller has to show that the text isn’t empty.</p></figcaption></figure><figure class="pane accepted"><h3>Checked</h3><pre tabindex="0"><code><span class="c">// Looks at the length while the program runs. None means empty.</span>
+<span class="k">fn</span> <span class="f">first</span>(s: [<span class="r">'static</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">Option</span><span class="o">&lt;</span><span class="t">u8</span><span class="o">&gt;</span> {
+  <span class="k">return</span> <span class="f">slice_get</span>::<span class="o">&lt;</span><span class="r">'static</span>, <span class="t">u8</span><span class="o">&gt;</span>(s, <span class="n">0usize</span>);
+}</code></pre><figcaption><p>One test while the program runs. The caller has to deal with <code>None</code>.</p></figcaption></figure></div>
+
+<p>Both answers are safe. They differ in what they cost and in who has to think about the empty case. The first suits a function deep inside a parser that has already looked. The second suits data that has just arrived.</p>
+<p>What you can’t do is say “trust me”. There’s no way to switch the question off for one line. And the checker never quietly adds a test for you. If a test runs, somebody wrote it.</p>
+<p>This means a proof is never a condition for being safe. If you can’t find one, write the test and carry on.</p>
+<blockquote>
+<p>A proof only removes a test.</p>
+</blockquote>
+<p>Put these questions together with the rules about memory and threads, and whole classes of bugs can’t happen: buffer overflows, use after free, data races and more. <a href="safety.html">Bugs that can’t happen</a> has the full list, and how other languages handle the same bugs.</p>
+<h2 id="finding-a-proof-and-checking-one">Finding a proof and checking one</h2>
+<p>Most questions are easy. If the line above says <code>if i &lt; s.len</code>, then <code>s[i]</code> is fine, and the checker sees that by itself. Some take a little more.</p>
+<div class="panes"><figure class="pane "><h3>Correct, but the checker needs help</h3><pre tabindex="0"><code><span class="c">// Moves past one character, which takes one byte or two.</span>
+<span class="k">fn</span> <span class="f">next</span><span class="o">&lt;</span><span class="r">'s</span><span class="o">&gt;</span>(s: [<span class="r">'s</span> <span class="t">u8</span>], i: <span class="t">usize</span>, wide: <span class="t">bool</span>) <span class="o">-&gt;</span> <span class="t">usize</span>
+  <span class="k">requires</span> (i <span class="o">+</span> <span class="n">2usize</span> <span class="o">&lt;=</span> s.len)
+  <span class="k">ensures</span> (<span class="k">result</span> <span class="o">&lt;=</span> s.len)
+{
+  <span class="k">let</span> step: <span class="t">usize</span> <span class="o">=</span> <span class="k">if</span> wide { <span class="n">2usize</span> } <span class="k">else</span> { <span class="n">1usize</span> };
+<mark>  <span class="k">return</span> i <span class="o">+</span> step;</mark>
+}</code></pre><figcaption><p>Whichever step is taken, there is room for it.</p></figcaption></figure></div>
+
+<p>You can see why this is right. The step is one or two, and there’s room for two. But the argument has to consider two cases, and the checker doesn’t go looking for arguments. It follows short, direct steps and stops.</p>
+<p>That is deliberate. <strong>Finding</strong> a proof is an open-ended search. It may take cleverness, luck or an hour. <strong>Checking</strong> a proof that somebody has written down is bookkeeping: does each step follow from the ones before? ZAPT gives these two jobs to different programs.</p>
+<figure class="layers">
+<div><strong>The author</strong><span>Writes the code and says what each function requires.</span></div>
+<div><strong>The proof finder</strong><span>Searches for an argument, in any way it likes.</span></div>
+<div><strong>The checker</strong><span>Confirms every step. It has the last word.</span></div>
+<figcaption>A mistake in the first two layers can’t get past the third</figcaption>
+</figure>
+
+<p>The proof finder can be an automatic solver, an agent or a person with a pencil. For <code>next</code> our tool finds the argument in well under a second and writes it to a file. The checker reads the file, confirms each step and accepts the program. Change a single number in that file and it’s refused.</p>
+<p>This division matters for three reasons.</p>
+<ul>
+<li><strong>The finder can be as clever as you like.</strong> It may contain bugs, and it may be a language model that makes things up. A wrong proof is simply turned down.</li>
+<li><strong>The answer is always the same.</strong> The checker doesn’t guess and has no time limit to run into, so code accepted today isn’t rejected tomorrow because the machine was busy.</li>
+<li><strong>The finder can keep improving.</strong> A better one can be used the day it appears, without anyone having to trust it.</li>
+</ul>
+<p>It also fits the way agents work. An agent is good at coming up with ideas and unreliable at being certain. Here it needs only the ideas.</p>
+<p>And when there is no proof? Often the finder can say so, with an example. For our first <code>middle</code> it answers with the two numbers shown at the top of this page. That is a bug report you can act on.</p>
+<h2 id="what-cant-be-checked">What can’t be checked</h2>
+<p>Some things are beyond any checker. If your program calls a C library, the checker can’t see inside it. If it runs on bare hardware, the checker <a href="system.html#who-may-touch-the-hardware">can’t know where the devices are</a>. Somebody has to make a claim, and somebody has to believe it.</p>
+<p>ZAPT asks for such claims to be made in the open. A module that makes one says so in its first line.</p>
+<div class="tabs"><figure class="pane "><h3>The claim</h3><pre tabindex="0"><code><mark><span class="k">module</span> line_c <span class="f">target</span>(arch <span class="o">=</span> x86_64 <span class="o">|</span> aarch64) <span class="k">unverified</span>(ffi);</mark>
+
+<span class="c">// A C function. The checker takes this declaration on trust.</span>
+<span class="k">extern</span> <span class="s">"C"</span> <span class="k">fn</span> <span class="f">line_length</span><span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(text: [<span class="r">'b</span> <span class="t">u8</span>], len: <span class="t">usize</span>) <span class="o">-&gt;</span> <span class="t">usize</span>
+  <span class="f">authority</span> ()
+  <span class="k">ensures</span> (<span class="k">result</span> <span class="o">&lt;=</span> len);
+
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">first_line</span><span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(text: [<span class="r">'b</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> [<span class="r">'b</span> <span class="t">u8</span>] {
+  <span class="k">let</span> n: <span class="t">usize</span> <span class="o">=</span> text.len;
+  <span class="k">let</span> k: <span class="t">usize</span> <span class="o">=</span> <span class="f">line_length</span>::<span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(text, n);
+  <span class="k">return</span> text[<span class="n">0usize</span>..k];
+}</code></pre><figcaption><p><code>line_length</code> is written in C. Its <code>ensures</code> says what we believe about it.</p></figcaption></figure><figure class="pane "><h3>The caller</h3><pre tabindex="0"><code><span class="c">// Ordinary checked code. It never sees C.</span>
+<span class="k">fn</span> <span class="f">title_length</span><span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(page: [<span class="r">'b</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">usize</span> {
+  <span class="k">let</span> title: [<span class="r">'b</span> <span class="t">u8</span>] <span class="o">=</span> line_c.<span class="f">first_line</span>::<span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(page);
+  <span class="k">return</span> title.len;
+}</code></pre><figcaption><p>This module needs no special permission, and it’s checked like any other.</p></figcaption></figure></div>
+
+<p><code>unverified(ffi)</code> allows this module to call foreign code. It allows nothing else. Every index and every addition in the module still has to answer its question. There’s no setting that says “trust my arithmetic”.</p>
+<p>From these first lines the tools draw up a <strong>risk map</strong>: a list of everything the program takes on trust. For the program above, it comes down to this.</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>What is trusted</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>line_c</code></td>
+<td><code>line_length</code> returns at most <code>len</code></td>
+<td>The slice in <code>first_line</code></td>
+</tr>
+<tr>
+<td><code>line_c</code></td>
+<td>It keeps no pointer to <code>text</code></td>
+<td>Ending the text’s memory safely</td>
+</tr>
+<tr>
+<td><code>line_c</code></td>
+<td>It does nothing but compute an answer</td>
+<td>Calling it without <code>sys</code></td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td>Nothing</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Someone who knows the C library can check that list in minutes, against its documentation. Then they’re done, because there is nothing to trust anywhere else in the source. If the map is empty, the program makes no such claims at all.</p>
+<h2 id="a-different-kind-of-review">A different kind of review</h2>
+<p>Think about what reviewing code means when an agent has written ten thousand lines of it. Nobody can read that with the care that finds a wrong <code>&lt;=</code> on line 6,214. With ZAPT they don’t need to look for that one.</p>
+<p>What’s left is worth a person’s time:</p>
+<ul>
+<li><strong>Read the declarations.</strong> Do the functions promise the right things?</li>
+<li><strong>Read the risk map.</strong> Are the claims about foreign code and hardware true?</li>
+<li><strong>Read the tests that remain.</strong> When one fails, is stopping the right thing to do, or should the program carry on? The <a href="performance.html#the-cost-map">cost map</a> lists them.</li>
+</ul>
+<h2 id="what-it-doesnt-give-you">What it doesn’t give you</h2>
+<p><strong>An accepted program can still be wrong.</strong> If the declaration says “returns a number no larger than <code>len</code>”, the checker makes sure of that, and it has no idea whether it’s the number you wanted. You still need tests, and somebody who knows what the program is for.</p>
+<p><strong>It can still get stuck, or stop.</strong> It may run out of memory, wait for something that never happens or loop for ever. And if a test the author wrote with <code>check</code> fails, the program stops there on purpose.</p>
+<p><strong>Threads can still surprise you.</strong> ZAPT rules out data races, not every mistake in timing. A program can lock correctly and still <a href="tools.html#the-interpreter">sell the same ticket twice</a>.</p>
+<p><strong>You’re relying on the tools.</strong> The checker and the compiler can have bugs like any other program, which is one more reason to keep the checker simple.</p>
+<p><strong>It takes effort.</strong> The language for stating facts is deliberately small. It handles sums, comparisons and lengths, but it can’t follow every calculation, such as a division. Sometimes the author has to write the code a little differently, state a fact in the middle of a loop, or settle for a test. An agent will do that all day. A person might not.</p>
+<h2 id="known-tested-or-claimed">Known, tested or claimed</h2>
+<p>At the end, each risky step in a program is one of three things:</p>
+<ul>
+<li><strong>Known</strong> to be safe, before the program runs.</li>
+<li><strong>Tested</strong>, as the program runs.</li>
+<li><strong>Claimed</strong>, and the claim is on a list.</li>
+</ul>
+<p>Nothing is left as “probably fine”.</p>
+<p>That’s what we want from code that agents write and other agents inherit. You don’t have to know who wrote it, or how sure they sounded.</p>
+<p>There’s a bonus. Every test that a proof removes is work the program no longer does. <a href="performance.html">Proof makes code faster</a> is the other half of this story.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

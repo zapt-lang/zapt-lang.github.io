@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What changes when an agent writes the program? · ZAPT</title>
+<meta name="description" content="A coding agent can write ordinary C, Rust, Zig or Go. The interesting choice is how much reasoning a later session can recover from the program itself.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" aria-current="page">Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" >Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="why.html">Why ZAPT</a> / Comparison</small>
+<h1>What changes when an agent writes the program?</h1><p>A coding agent can write ordinary C, Rust, Zig or Go. The interesting choice is how much reasoning a later session can recover from the program itself.</p></div>
+<canvas width="720" height="480" data-art="compare" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#start-with-a-maintenance-task">Start with a maintenance task</a><a href="#comparing-the-defaults">Comparing the defaults</a><a href="#where-proof-fits">Where proof fits</a><a href="#what-a-team-gains">What a team gains</a>
+</aside>
+<article><h2 id="start-with-a-maintenance-task">Start with a maintenance task</h2>
+<p>A new input format permits empty packets. An agent has to update a decoder whose helpers read the first byte. Which functions need to change?</p>
+<p>In ZAPT a helper that requires a non-empty packet says so in its signature. When a call loses the evidence that satisfied that requirement, the checker can point to the call. This turns a change in the format into specific decisions about where to handle it.</p>
+<h2 id="comparing-the-defaults">Comparing the defaults</h2>
+<p>The same engineering techniques can appear in several languages. These are the starting points a programmer encounters.</p>
+<h3 id="c-and-the-callers-contract">C and the caller’s contract</h3>
+<p>In C a pointer and a length are a familiar way to pass a buffer. Teams use conventions, annotations and analysis tools to record how they relate. In ZAPT, a slice carries its <strong>length and region</strong>. The precondition that permits a direct first-byte read is part of the checked interface.</p>
+<h3 id="rust-and-ownership">Rust and ownership</h3>
+<p>Rust uses ownership and borrowing to govern access and lifetime. ZAPT usually starts with a different question. <em>Which allocations should end together?</em> Within a live arena, ordinary single-threaded code can keep aliases. More specific access modes enter the picture when data crosses task boundaries or a proof needs stronger guarantees.</p>
+<p><a href="https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html">How Rust describes ownership</a> · <a href="language.html#step-2">Arenas in the tutorial</a></p>
+<h3 id="zig-and-explicit-allocation">Zig and explicit allocation</h3>
+<p>Zig makes the choice of allocator visible to callers. ZAPT shares that concern for control over memory. An arena parameter also ties returned views to a named lifetime. A caller can see which storage must remain live to keep a result.</p>
+<p><a href="https://ziglang.org/learn/overview/">Zig language overview</a></p>
+<h3 id="go-and-reclamation">Go and reclamation</h3>
+<p>Go’s garbage collector follows reachability. ZAPT lets the author choose <strong>when a group of allocations ends</strong>. A server can drop the scratch space for a request at a known point. That makes the placement of a long-lived cache an explicit part of the design.</p>
+<p><a href="https://go.dev/doc/gc-guide">Go’s guide to garbage collection</a></p>
+<p><a href="safety.html#side-by-side">C, Java, Go, Rust and SPARK compared, bug by bug</a></p>
+<h2 id="where-proof-fits">Where proof fits</h2>
+<p>Verification-oriented languages such as Dafny give programmers a vocabulary for stating what a function should establish. ZAPT brings contracts to operations as small as addition and indexing. Its distinctive division of labour is between <strong>finding</strong> evidence and <strong>validating</strong> it. A producer can try several strategies. The checker follows deterministic rules for the evidence it receives.</p>
+<p><a href="https://dafny.org/">About Dafny</a> · <a href="language.html#step-4">How the checker settles a bound</a></p>
+<h2 id="what-a-team-gains">What a team gains</h2>
+<p>Consider a component with a stable C interface, a test suite and a performance budget. An agent can translate the implementation, keep the interface and run the original tests. Reviewers can inspect the resulting contracts and the parts that still depend on external code. The existing system supplies a reference throughout the change.</p>
+<p><a href="performance.html#what-we-measured">See how the results compare with C and Rust</a></p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

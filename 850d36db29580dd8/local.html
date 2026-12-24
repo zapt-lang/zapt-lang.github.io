@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everything stays inside · ZAPT</title>
+<meta name="description" content="ZAPT needs no special model and no connection to anyone. The tools and the guide come in one package that runs on your own machines.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" aria-current="page">Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="blog.html">Blog</a> / Blog</small>
+<h1>Everything stays inside</h1><p>ZAPT needs no special model and no connection to anyone. The tools and the guide come in one package that runs on your own machines.</p></div>
+<canvas width="720" height="480" data-art="local" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#nothing-to-download-at-run-time">Nothing to download at run time</a><a href="#why-an-ordinary-model-is-enough">Why an ordinary model is enough</a><a href="#a-weaker-model-is-slower-not-less-safe">A weaker model is slower, not less safe</a><a href="#what-a-firm-needs">What a firm needs</a>
+</aside>
+<article><p>Some code can’t leave the building. A bank’s payment system, a hospital’s infusion pump, a power station’s controls: the people who own that code often aren’t allowed to send it anywhere, not even to be read. They’re also the people who most need it to be right.</p>
+<p>So it matters what an agent needs in order to write ZAPT well. The answer is short:</p>
+<ul>
+<li><strong>The tools.</strong> The checker, the compiler, the interpreter and the rest, as programs you run yourself.</li>
+<li><strong>The guide.</strong> Plain text that tells an agent how the language works, about 80,000 tokens of it.</li>
+<li><strong>A capable model.</strong> Any one. It doesn’t have to be trained on ZAPT, and it doesn’t have to come from us.</li>
+</ul>
+<blockquote>
+<p>Nothing in ZAPT phones home. The model can run on the same machine as the code.</p>
+</blockquote>
+<h2 id="nothing-to-download-at-run-time">Nothing to download at run time</h2>
+<p>The checker is one program. It reads the source, decides and answers. It doesn’t search the internet, call a service or ask a model. Proofs are files that travel with the source, and checking one is ordinary work on your own processor.</p>
+<p>The tools that <em>find</em> proofs run on your machine too. They’re free solvers and search programs, and none of them is needed to build a program: anything they can’t prove can be <a href="proof.html">tested instead</a>.</p>
+<p>The guide is files as well. An agent reads them the way it reads your source code. There’s nothing to fine-tune and no hidden extra to download.</p>
+<h2 id="why-an-ordinary-model-is-enough">Why an ordinary model is enough</h2>
+<p>Most languages are learned from examples. A model writes good Python because it has read a great deal of Python. A new language has no such pile of examples, so it has to be learned another way: from what fits in the context. Here is how ZAPT makes that possible.</p>
+<h3 id="the-language-is-small">The language is small</h3>
+<p>There are few rules and few ways to say each thing. No macros, no overloading, no hidden calls, nothing worked out behind your back. Everything an agent needs to know about the language fits in the guide, and the guide fits in the context with room to spare.</p>
+<h3 id="what-looks-familiar-is-familiar">What looks familiar is familiar</h3>
+<p>Every model has read a lot of Rust and C. ZAPT uses that:</p>
+<table>
+<thead>
+<tr>
+<th>If it looks like…</th>
+<th>It means…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust or C</td>
+<td>the same thing. <code>match</code>, <code>enum</code>, <code>if</code>, <code>while</code> and <code>+</code> behave as the model expects.</td>
+</tr>
+<tr>
+<td>something new</td>
+<td>something new. A pointer is written <code>*'a T</code>, not <code>&amp;T</code>, because it doesn’t follow Rust’s rules.</td>
+</tr>
+</tbody>
+</table>
+<p>So the model’s habits help where they’re right, and can’t quietly mislead where they’d be wrong. A new spelling makes the model stop and look it up.</p>
+<h3 id="only-the-declaration-is-needed">Only the declaration is needed</h3>
+<p>To call a function, an agent needs its <strong>declaration</strong> and nothing else. The declaration says what the function requires, what it returns, which memory it uses and whether it may touch the outside world. The checker never looks inside a function to check a call to it, so the agent doesn’t have to either.</p>
+<table>
+<thead>
+<tr>
+<th>To do this</th>
+<th>Load this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Call a function</td>
+<td>its declaration</td>
+</tr>
+<tr>
+<td>Use a type</td>
+<td>the type’s declaration</td>
+</tr>
+<tr>
+<td>Change a function</td>
+<td>that function</td>
+</tr>
+</tbody>
+</table>
+<p>A large program can be worked on a small piece at a time. A model with a modest context, the kind you can run yourself, doesn’t need to hold the whole program to change one part of it.</p>
+<h3 id="mistakes-come-with-directions">Mistakes come with directions</h3>
+<p>When the checker refuses a program, it names the line, says what’s missing, and often gives the exact repair. That message goes straight back to the agent. What a model doesn’t know at the start, it learns from the checker one precise answer at a time.</p>
+<h2 id="a-weaker-model-is-slower-not-less-safe">A weaker model is slower, not less safe</h2>
+<p>This is the part that matters most to a careful firm. In ZAPT, safety doesn’t depend on how clever the model is. It depends on the <strong>checker</strong>, and the checker gives the same answer whoever wrote the code.</p>
+<blockquote>
+<p>A weaker model takes more attempts. It can’t take more risks.</p>
+</blockquote>
+<p>A smaller model may need more tries, write more run-time tests where a larger one would prove things, or need a person’s help more often. What it can’t do is get an unsafe program past the checker. The <a href="safety.html">list of bugs that can’t happen</a> is the same for every model.</p>
+<p>The smallest model we’ve used is Claude Haiku, a small and fast one. It translated whole C libraries such as giflib and stb_image, its translations behaved like the originals on every test, and it found bugs in them that larger models had missed. We expect a capable model that you host yourself to do as well. That’s next on our list to show.</p>
+<h2 id="what-a-firm-needs">What a firm needs</h2>
+<ul>
+<li><strong>A machine</strong> running Linux on a 64-bit PC.</li>
+<li><strong>The ZAPT package</strong>: the tools and the guide, copied in once.</li>
+<li><strong>A model</strong> it is allowed to use, running wherever its rules say.</li>
+</ul>
+<p>After that, the code, the proofs and every answer about them stay where they are.</p>
+<p><a href="tools.html">More than a language</a> describes each tool, and <a href="safety.html">Bugs that can’t happen</a> what the checker guarantees.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

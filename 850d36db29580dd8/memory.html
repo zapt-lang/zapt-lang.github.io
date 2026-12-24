@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A lifetime for every pointer · ZAPT</title>
+<meta name="description" content="No garbage collector, no borrow checker, and no pointer that outlives its data.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" aria-current="page">Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="blog.html">Blog</a> / Memory</small>
+<h1>A lifetime for every pointer</h1><p>No garbage collector, no borrow checker, and no pointer that outlives its data.</p></div>
+<canvas width="720" height="480" data-art="memory" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#where-and-for-how-long">Where, and for how long</a><a href="#your-own-frame-frame">Your own frame: &#39;frame</a><a href="#memory-you-create-arenas">Memory you create: arenas</a><a href="#lending-without-giving-away">Lending without giving away</a><a href="#reading-a-declaration">Reading a declaration</a><a href="#why-this-suits-agents">Why this suits agents</a><a href="#what-it-costs">What it costs</a><a href="#written-down-once">Written down once</a>
+</aside>
+<article><p>Suppose you’re about to call a function in a C program that you’ve never seen before.</p>
+<pre><code class="language-c"><span class="t">char</span> <span class="o">*</span><span class="f">render</span>(<span class="k">const</span> <span class="t">char</span> <span class="o">*</span>page);
+</code></pre>
+<p>It gives you back a pointer. Do you have to free it? Perhaps. Or it may point to a shared buffer that the next call will overwrite. Did the function keep the pointer <em>you</em> passed, to read an hour from now? The declaration doesn’t say. To find out you read the body, and then the body of everything it calls.</p>
+<p>Most of us have learned to live with this. We rely on documentation, on convention and on knowing the codebase. An agent that started its session a minute ago has none of those.</p>
+<p>ZAPT puts the answers in the declaration. The way it does so is the part of the language that will feel least familiar, so it’s worth taking slowly.</p>
+<h2 id="where-and-for-how-long">Where, and for how long</h2>
+<p>Every programmer knows that a pointer says <em>where</em> some data is. The harder question is <em>how long</em> it will be there. Most languages leave that out of the source. In ZAPT it’s part of the type.</p>
+<p>A <strong>region</strong> is a name for a lifetime. Names that begin with a quote mark, such as <code>'a</code>, are regions. A <code>*mut 'a u32</code> is a pointer to a number that lives in region <code>'a</code>, and a <code>['a u8]</code> is a read-only run of bytes that lives there.</p>
+<p>There are only a few places data can live, and they nest:</p>
+<figure class="regions" aria-label="Regions nested inside one another. The static region contains main's frame, which contains a session arena, which contains a request arena.">
+<div><p><code>'static</code> <span>The whole run. Constants and text in the source.</span></p>
+<div><p><code>'frame</code> <span>One function call. Its local variables.</span></p>
+<div><p><code>'session</code> <span>An arena you created, until you free it.</span></p>
+<div><p><code>'request</code> <span>An arena inside that one, for one piece of work.</span></p></div>
+</div></div></div>
+<figcaption>Each region ends before the one around it</figcaption>
+</figure>
+
+<p><code>'static</code> and <code>'frame</code> are built in. The others are yours, and you choose their names. When a region ends, everything inside it ends too. So an object in an inner region <strong>may point outwards</strong>, but an object in an outer region <strong>can’t point inwards</strong>.</p>
+<p>Local variables are the one exception: they may point into any of your arenas, and the checker stops you using them once that arena has ended.</p>
+<p>That one picture is most of the memory model. The rest of this article is what follows from it.</p>
+<h2 id="your-own-frame-frame">Your own frame: 'frame</h2>
+<p>Local variables live in the current call’s frame and disappear when the function returns. Returning a pointer to one is a classic C mistake. In ZAPT the pointer’s type says <code>'frame</code>, so the mistake is visible in the declaration.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><mark><span class="k">fn</span> <span class="f">new_counter</span>() <span class="o">-&gt;</span> <span class="o">*</span><span class="k">mut</span> <span class="r">'frame</span> <span class="t">u32</span> {</mark>
+  <span class="k">var</span> count: <span class="t">u32</span> <span class="o">=</span> <span class="n">0u32</span>;
+<mark>  <span class="k">return</span> <span class="o">&amp;</span>count;</mark>
+}</code></pre><figcaption><p><code>count</code> disappears when the function returns. No caller could use the pointer.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><mark><span class="k">fn</span> <span class="f">new_counter</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'f</span><span class="o">&gt;</span>(arena: <span class="o">*</span><span class="r">'f</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'r</span><span class="o">&gt;</span>) <span class="o">-&gt;</span> <span class="o">*</span><span class="k">mut</span> <span class="r">'r</span> <span class="t">u32</span> {</mark>
+  <span class="k">return</span> <span class="t">Arena</span>::<span class="f">alloc</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="t">u32</span><span class="o">&gt;</span>(arena, <span class="n">0u32</span>);
+}</code></pre><figcaption><p>The caller supplies the arena, so the number outlives the call.</p></figcaption></figure></div>
+
+<p>The accepted version asks its caller for somewhere to put the number. This is how allocation works everywhere in ZAPT. There is no <code>malloc</code> to call from wherever you happen to be. If a function allocates memory that will outlive it, the declaration shows whose memory it is.</p>
+<h2 id="memory-you-create-arenas">Memory you create: arenas</h2>
+<p>An <strong>arena</strong> is a pool of memory with a region of its own. You allocate from it as often as you like and free all of it at once.</p>
+<p>Programs already work in units like this: a request, a document, a frame of video, a line of a file. <strong>Give each one an arena.</strong> Here a server uses a session’s arena for what must last, and a new inner arena for each request.</p>
+<div class="panes"><figure class="pane "><h3>One arena for each request</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">serve</span><span class="o">&lt;</span><span class="r">'session</span>, <span class="r">'f</span><span class="o">&gt;</span>(session: <span class="o">*</span><span class="r">'f</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span>, requests: <span class="t">usize</span>) {
+  <span class="k">for</span> i <span class="k">in</span> <span class="n">0usize</span>..requests {
+    <span class="k">let</span> work: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'request</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_child</span>::<span class="o">&lt;</span><span class="r">'session</span>, <span class="r">'request</span><span class="o">&gt;</span>(session);
+    <span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'request</span> <span class="t">u8</span>] <span class="o">=</span>
+      <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'request</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>work, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+
+    <span class="c">// Read a request into buf and answer it.</span>
+
+    <span class="t">Arena</span>::<span class="f">free</span>::<span class="o">&lt;</span><span class="r">'request</span><span class="o">&gt;</span>(work);
+  }
+}</code></pre></figure></div>
+
+<p>However many objects a request creates, they go together when the request is finished. Nobody has to track them one by one.</p>
+<p>And if something in the request’s arena is still needed afterwards? Then it was in the wrong place, and the checker says so.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Session</span><span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span> {
+  user: [<span class="r">'session</span> <span class="t">u8</span>],
+}
+
+<span class="k">fn</span> <span class="f">log_in</span><span class="o">&lt;</span><span class="r">'session</span>, <span class="r">'request</span><span class="o">&gt;</span>(
+  session: <span class="o">*</span><span class="k">mut</span> <span class="r">'session</span> <span class="t">Session</span><span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span>,
+  name: [<span class="r">'request</span> <span class="t">u8</span>]
+) {
+<mark>  session.<span class="o">*</span> <span class="o">=</span> <span class="t">Session</span>::<span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span> { user: name };</mark>
+}</code></pre><figcaption><p>The session would keep a name that vanishes with the request.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Session</span><span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span> {
+  user: [<span class="r">'session</span> <span class="t">u8</span>],
+}
+
+<span class="k">fn</span> <span class="f">log_in</span><span class="o">&lt;</span><span class="r">'session</span>, <span class="r">'request</span>, <span class="r">'f</span><span class="o">&gt;</span>(
+  arena: <span class="o">*</span><span class="r">'f</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span>,
+  session: <span class="o">*</span><span class="k">mut</span> <span class="r">'session</span> <span class="t">Session</span><span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span>,
+  name: [<span class="r">'request</span> <span class="t">u8</span>]
+) {
+  <span class="k">let</span> copy: [<span class="k">mut</span> <span class="r">'session</span> <span class="t">u8</span>] <span class="o">=</span>
+    <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'session</span>, <span class="t">u8</span><span class="o">&gt;</span>(arena, name.len, <span class="n">0u8</span>);
+  <span class="f">slice_copy</span>::<span class="o">&lt;</span><span class="r">'session</span>, <span class="r">'request</span>, <span class="t">u8</span><span class="o">&gt;</span>(copy, name);
+  session.<span class="o">*</span> <span class="o">=</span> <span class="t">Session</span>::<span class="o">&lt;</span><span class="r">'session</span><span class="o">&gt;</span> {
+<mark>    user: <span class="f">freeze</span>::<span class="o">&lt;</span><span class="r">'session</span>, <span class="t">u8</span><span class="o">&gt;</span>(copy),</mark>
+  };
+}</code></pre><figcaption><p>The name is copied into the session’s own memory first.</p></figcaption></figure></div>
+
+<p>In many languages the first version compiles.</p>
+<ul>
+<li><strong>In C</strong> it may pass every test, then fail on a busy day when the old buffer has been reused.</li>
+<li><strong>With a garbage collector</strong> it’s safe, but one short name can quietly keep the whole request buffer alive.</li>
+<li><strong>In ZAPT</strong> the author has to decide, and the copy is there for anyone to see.</li>
+</ul>
+<h2 id="lending-without-giving-away">Lending without giving away</h2>
+<p>Look at the parameter <code>arena: *'f Arena&lt;'session&gt;</code>. It lends the arena to the function. With it, the function can allocate in the session’s memory. It can’t free that memory, and no other parameter could let it, because <strong>only the function that created an arena can end it</strong>.</p>
+<p>This gives you a guarantee you can use without looking anything up:</p>
+<blockquote>
+<p>Whatever you call, the memory you had before the call is still there afterwards.</p>
+</blockquote>
+<p>Inside an arena the rules are <strong>relaxed</strong>. Two pointers may refer to the same object, and both may write to it. A tree can have parent links. A list can loop back on itself. Nothing in the arena goes away until all of it does, so sharing can’t leave a pointer to freed memory behind. That’s one of the <a href="safety.html">bugs that can’t happen</a>. If you’ve fought a borrow checker over a doubly linked list, this will be a relief.</p>
+<p>Here is how the approaches compare.</p>
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>Who decides when memory is freed</th>
+<th>What it asks of you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C</td>
+<td>The programmer, for each object</td>
+<td>Getting every one right. The language won’t notice a mistake.</td>
+</tr>
+<tr>
+<td>Garbage collection</td>
+<td>A collector, while the program runs</td>
+<td>Extra memory, and work at times you don’t choose.</td>
+</tr>
+<tr>
+<td>Rust</td>
+<td>The owner of each value</td>
+<td>One writer at a time, and a design that fits ownership.</td>
+</tr>
+<tr>
+<td>ZAPT</td>
+<td>The author, for each group of objects</td>
+<td>Deciding which data belongs together.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Regions cost nothing while the program runs.</strong> They are names for the checker, and they’re gone from the compiled program. What remains is about as cheap as allocation gets: move a pointer forward to allocate, and release the lot at the end.</p>
+<h2 id="reading-a-declaration">Reading a declaration</h2>
+<p>Now go back to the function we began with. In ZAPT its declaration might look like this.</p>
+<div class="panes"><figure class="pane "><h3>The same function, in ZAPT</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">render</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'f</span>, <span class="r">'p</span><span class="o">&gt;</span>(arena: <span class="o">*</span><span class="r">'f</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'r</span><span class="o">&gt;</span>, page: [<span class="r">'p</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> [<span class="r">'r</span> <span class="t">u8</span>]</code></pre></figure></div>
+
+<p>Ask the same questions again.</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Does it allocate?</td>
+<td>It can, in <code>'r</code></td>
+<td>It is lent that arena.</td>
+</tr>
+<tr>
+<td>Who frees the result?</td>
+<td>Whoever created <code>'r</code></td>
+<td>The result lives there.</td>
+</tr>
+<tr>
+<td>Will the next call overwrite the result?</td>
+<td>It can’t</td>
+<td>Nobody hands the next call this result.</td>
+</tr>
+<tr>
+<td>Can it keep a pointer to my page?</td>
+<td>No</td>
+<td>It has nowhere to put one that outlasts the call.</td>
+</tr>
+<tr>
+<td>Can I discard the page and keep the result?</td>
+<td>Yes</td>
+<td>The result is in <code>'r</code>, not <code>'p</code>.</td>
+</tr>
+<tr>
+<td>Can it change my page?</td>
+<td>No</td>
+<td><code>['p u8]</code> is read-only.</td>
+</tr>
+</tbody>
+</table>
+<p>You didn’t read the body, and you didn’t have to trust a comment. If someone rewrites the function next year, the answers can’t change unless the declaration does.</p>
+<h2 id="why-this-suits-agents">Why this suits agents</h2>
+<p>Think about what each approach asks its author to be good at.</p>
+<ul>
+<li><strong>Freeing objects one by one</strong> demands perfect bookkeeping across the whole program. Nobody has managed it, and an agent that sees part of the program at a time is badly placed to try.</li>
+<li><strong>Ownership</strong> asks for a design where every value has a single owner, and code that works against it has to be restructured.</li>
+</ul>
+<p><strong>Regions</strong> ask a question you can answer locally: <em>how long is this needed?</em> For the request, for the session, for the whole run? The answer usually follows from what the program is for. An agent can decide it, write it into the type, and have the checker hold every later change to it.</p>
+<h2 id="what-it-costs">What it costs</h2>
+<p><strong>An arena can’t free a single object early.</strong> A program that puts everything in one long-lived arena will keep all of it, so choosing regions well is part of the design. Where objects of one kind come and go constantly, a pool can reuse their space.</p>
+<p><strong>The types are longer.</strong> You name the region in every pointer, and every call says which regions it means. That is a lot of quote marks. They are there so that nobody has to work out the answer again.</p>
+<h2 id="written-down-once">Written down once</h2>
+<p>Arenas are an old trick in fast C programs. A game frees a frame’s memory in one step, and a web server does the same for a request. What was missing was a way to be sure that nothing still pointed inside.</p>
+<p>That is what the region in the type provides. The author says how long the data lives, once. The checker holds everyone to it, and the next reader doesn’t have to ask.</p>
+<p>Memory is one of two things a ZAPT function has to be given. The other is the outside world: <a href="system.html">the operating system is a parameter</a> too. <a href="language.html">The tutorial</a> puts arenas and <code>sys</code> to work in a complete program.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

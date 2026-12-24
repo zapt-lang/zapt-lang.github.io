@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof makes code faster · ZAPT</title>
+<meta name="description" content="We want safe code to run at least as fast as good C. Here is how we try, where it works and where it doesn’t yet.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" aria-current="page">Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="blog.html">Blog</a> / Performance</small>
+<h1>Proof makes code faster</h1><p>We want safe code to run at least as fast as good C. Here is how we try, where it works and where it doesn’t yet.</p></div>
+<canvas width="720" height="480" data-art="performance" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#a-proof-costs-nothing">A proof costs nothing</a><a href="#when-you-have-to-check">When you have to check</a><a href="#the-cost-map">The cost map</a><a href="#going-past-c">Going past C</a><a href="#what-we-measured">What we measured</a><a href="#what-the-compiler-doesnt-know-yet">What the compiler doesn’t know yet</a><a href="#speed-you-can-account-for">Speed you can account for</a>
+</aside>
+<article><p>Safe languages usually come with a small apology. The checks are cheap, we’re told. The collector is quick these days. You’ll hardly notice.</p>
+<p>We’d rather not apologise. Our standard is a program written properly in C.</p>
+<blockquote>
+<p>A safe program in ZAPT should run as fast and use no more memory.</p>
+</blockquote>
+<p>When it doesn’t, we treat that as a problem to explain and fix.</p>
+<p>What makes this possible is that safety is mostly settled before the program runs. A question the checker has already answered doesn’t need asking again.</p>
+<h2 id="a-proof-costs-nothing">A proof costs nothing</h2>
+<p>Here is a loop that adds up some numbers.</p>
+<div class="panes"><figure class="pane "><h3>Every index is known to be inside the slice</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">sum</span><span class="o">&lt;</span><span class="r">'s</span><span class="o">&gt;</span>(s: [<span class="r">'s</span> <span class="t">u32</span>]) <span class="o">-&gt;</span> <span class="t">u32</span> {
+  <span class="k">var</span> total: <span class="t">u32</span> <span class="o">=</span> <span class="n">0u32</span>;
+  <span class="k">for</span> i <span class="k">in</span> <span class="n">0usize</span>..s.len {
+    total <span class="o">=</span> total <span class="o">+%</span> s[i];
+  }
+  <span class="k">return</span> total;
+}</code></pre></figure></div>
+
+<p>The loop itself guarantees that <code>i</code> is less than <code>s.len</code>, so <code>s[i]</code> is a plain load from memory with no test around it. For the main loop, the compiler produces the same instructions as it does for the C version, adding eight numbers at a time.</p>
+<p>In C you get that speed because the compiler <em>trusts you</em>. Here you get it because the checker <em>doesn’t have to</em>.</p>
+<h2 id="when-you-have-to-check">When you have to check</h2>
+<p>Sometimes the answer isn’t known until the program runs. Suppose a file says how many numbers to add. The count could be wrong, so something must test it. Where you put the test makes a remarkable difference.</p>
+<div class="tabs"><figure class="pane "><h3>Check every time</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">sum_first</span><span class="o">&lt;</span><span class="r">'s</span><span class="o">&gt;</span>(s: [<span class="r">'s</span> <span class="t">u32</span>], n: <span class="t">usize</span>) <span class="o">-&gt;</span> <span class="t">u32</span>
+  <span class="k">effects</span> (<span class="k">may_trap</span>)
+{
+  <span class="k">var</span> total: <span class="t">u32</span> <span class="o">=</span> <span class="n">0u32</span>;
+  <span class="k">for</span> i <span class="k">in</span> <span class="n">0usize</span>..n {
+<mark>    <span class="k">check</span>(i <span class="o">&lt;</span> s.len);</mark>
+    total <span class="o">=</span> total <span class="o">+%</span> s[i];
+  }
+  <span class="k">return</span> total;
+}</code></pre><figcaption><p>One test for each number. Safe, and slow.</p></figcaption></figure><figure class="pane "><h3>Check once</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">sum_first</span><span class="o">&lt;</span><span class="r">'s</span><span class="o">&gt;</span>(s: [<span class="r">'s</span> <span class="t">u32</span>], n: <span class="t">usize</span>) <span class="o">-&gt;</span> <span class="t">u32</span>
+  <span class="k">effects</span> (<span class="k">may_trap</span>)
+{
+<mark>  <span class="k">check</span>(n <span class="o">&lt;=</span> s.len);</mark>
+  <span class="k">var</span> total: <span class="t">u32</span> <span class="o">=</span> <span class="n">0u32</span>;
+  <span class="k">for</span> i <span class="k">in</span> <span class="n">0usize</span>..n {
+    total <span class="o">=</span> total <span class="o">+%</span> s[i];
+  }
+  <span class="k">return</span> total;
+}</code></pre><figcaption><p>One test for the whole loop.</p></figcaption></figure><figure class="pane "><h3>Leave it to the caller</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">sum_first</span><span class="o">&lt;</span><span class="r">'s</span><span class="o">&gt;</span>(s: [<span class="r">'s</span> <span class="t">u32</span>], n: <span class="t">usize</span>) <span class="o">-&gt;</span> <span class="t">u32</span>
+<mark>  <span class="k">requires</span> (n <span class="o">&lt;=</span> s.len)</mark>
+{
+  <span class="k">var</span> total: <span class="t">u32</span> <span class="o">=</span> <span class="n">0u32</span>;
+  <span class="k">for</span> i <span class="k">in</span> <span class="n">0usize</span>..n {
+    total <span class="o">=</span> total <span class="o">+%</span> s[i];
+  }
+  <span class="k">return</span> total;
+}</code></pre><figcaption><p>No test here. The caller has to show that <code>n</code> fits.</p></figcaption></figure></div>
+
+<p>On our machine the second version ran about <strong>four times as fast</strong> as the first. The test itself is cheap. The trouble is that a loop that might stop at any moment can’t be processed eight numbers at a time.</p>
+<p>The compiler won’t move the test for you, because stopping earlier could change what the program does. So the choice stays with the author, and it’s there in the source for the next reader to question.</p>
+<h2 id="the-cost-map">The cost map</h2>
+<p>It would be easy to lose track of those tests in a large program. So the tools list them. This <strong>cost map</strong> has every place where an accepted program still tests something at run time, and says which of them can stop it. Here it is for the versions above.</p>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Tests</th>
+<th>Can it stop the program?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Check every time</td>
+<td><code>check(i &lt; s.len)</code>, inside the loop</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Check once</td>
+<td><code>check(n &lt;= s.len)</code>, before the loop</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Leave it to the caller</td>
+<td>None</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>The list is complete, because a test never appears unless somebody wrote it. That turns “where is the time going?” into a practical question. Measure the program and find the busy loops. Then look them up on the map. For each test in a busy loop, ask whether it could be proved, or moved out of the way.</p>
+<p>An agent can work through that list by itself. It proposes a change, the checker says whether the change is safe, and a measurement says whether it helped.</p>
+<h2 id="going-past-c">Going past C</h2>
+<p>C is already close to the machine. Where could a safer language find anything extra? We see four places.</p>
+<p><strong>The defensive tests go away.</strong> Careful C is full of them. A function tests its arguments because it can’t be sure of its callers, and they test the same things because they can’t be sure of it. Remove one and you’re trusting everybody, for ever. In ZAPT the requirement is part of the declaration, the caller proves it, and the test can go.</p>
+<p><strong>Memory is handled in bulk.</strong> We built and discarded a tree of 131,071 nodes, over and over. Freeing <a href="memory.html">a whole arena</a> at once took a little over half the processor time of <code>malloc</code> and <code>free</code> for every node. To be fair, a C program with its own hand-made pool was faster than both. In ZAPT the pool is the ordinary way to work, and it can’t leave a stray pointer behind.</p>
+<p><strong>Generic code is made to measure.</strong> C’s standard sort calls your comparison through a pointer, for every pair. ZAPT’s library can build a copy of the sort for each comparison, with the comparison compiled into it. C programmers can do this by hand. Agents don’t mind the typing.</p>
+<p><strong>Somebody keeps trying.</strong> This may matter most. There’s nearly always a faster way to write an inner loop, and seldom anyone with the time and nerve to try it in code that works. An agent has the time. The checker supplies the nerve: if a clever rewrite reads one byte too far, it’s refused.</p>
+<h2 id="what-we-measured">What we measured</h2>
+<p>We test all this by translating existing software and racing the result against the original. These are good programs, written by experts and tuned over many years. The figures compare processor cycles on one AMD desktop processor, with the same compiler settings on both sides as far as the languages allow.</p>
+<div class="note">
+<p><strong>These are early results.</strong> They come from one machine, they vary from run to run, and they will change. The translations are experiments, not replacements for the originals.</p>
+</div>
+<table>
+<thead>
+<tr>
+<th>Original</th>
+<th>What it is</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://giflib.sourceforge.net/">giflib</a></td>
+<td>Images, in C</td>
+<td>3 to 19% fewer cycles on all nine workloads</td>
+</tr>
+<tr>
+<td><a href="https://github.com/madler/zlib">zlib</a></td>
+<td>Compression, in C</td>
+<td>2 to 13% fewer on nearly every workload</td>
+</tr>
+<tr>
+<td><a href="https://github.com/rust-lang/hashbrown">hashbrown</a></td>
+<td>Hash tables, in Rust</td>
+<td>20 to 57% fewer on five workloads, 8 to 18% more on the other seven</td>
+</tr>
+<tr>
+<td><a href="https://github.com/BLAKE3-team/BLAKE3">BLAKE3</a></td>
+<td>Hashing, in Rust and assembly</td>
+<td>7% fewer on a very large file, 3 to 11% more on smaller ones, on one thread. With eight threads, medium files still take up to 2.3 times as long.</td>
+</tr>
+</tbody>
+</table>
+<p>Two of these show what makes the difference.</p>
+<p><strong>hashbrown</strong> shows proof doing the work of an optimiser. A hash table looks at slot after slot, and a safe program would normally test each position before reading it. Here the declaration of the table states that its size always matches its storage. The checker makes sure that stays true, so the loop needs no test.</p>
+<p><strong>BLAKE3</strong> is the hardest race, because the original’s inner loops are hand-written assembly. The ZAPT version uses the processor’s vector instructions from ordinary checked code, and runs close to that assembly.</p>
+<p>Part of the gap is deliberate. The file is shared with other programs, which could change it at any moment, so ZAPT copies each piece before hashing it.</p>
+<p>The table has losses in it as well, because the originals are very good. We’d rather show you those than have you find them.</p>
+<h2 id="what-the-compiler-doesnt-know-yet">What the compiler doesn’t know yet</h2>
+<p>One more idea is worth explaining, because C programmers will ask about it.</p>
+<p>When a function has two pointers, a C compiler has to worry that they point to the same place. If they do, writing through one changes what the other sees, and that rules out many shortcuts. C lets you add the word <code>restrict</code>, which means “I promise they don’t overlap”. Nobody checks that promise. If it’s wrong, the program is quietly wrong too.</p>
+<p>ZAPT can state the same thing as a fact.</p>
+<div class="panes"><figure class="pane "><h3>The two slices share no memory</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">add_into</span><span class="o">&lt;</span><span class="r">'d</span>, <span class="r">'s</span><span class="o">&gt;</span>(to: [<span class="k">mut</span> <span class="r">'d</span> <span class="t">u32</span>], from: [<span class="r">'s</span> <span class="t">u32</span>])
+  <span class="k">requires</span> (to.len <span class="o">==</span> from.len <span class="k">and</span> <span class="f">disjoint</span>(to, from))
+{
+  <span class="k">for</span> i <span class="k">in</span> <span class="n">0usize</span>..to.len {
+    to[i] <span class="o">=</span> to[i] <span class="o">+%</span> from[i];
+  }
+}</code></pre><figcaption><p>Every caller has to prove it, or test it.</p></figcaption></figure></div>
+
+<p>In principle the compiler could rely on that completely. For now it’s <strong>cautious</strong>. It uses the knowledge only where it is certain by construction, such as a function’s private copy of a value. Elsewhere it does what a C compiler does without <code>restrict</code>: it tests for overlap once, before the loop, and then runs the fast version.</p>
+<p>So don’t credit the results above to this. It’s <em>speed we haven’t collected</em>.</p>
+<p>There is more like it. The checker knows how large numbers can get and which additions can’t overflow, and most of that isn’t passed on to the optimiser yet. We’re careful here, because a wrong fact in the hands of an optimiser is how safe programs become unsafe.</p>
+<h2 id="speed-you-can-account-for">Speed you can account for</h2>
+<p>Performance work often has a touch of folklore. Someone removed a test years ago, it seemed fine, and now nobody dares touch it.</p>
+<p>In ZAPT <strong>each missing test has a reason</strong>, and the checker goes through the reasons again after every change. <strong>Each remaining test is on a list.</strong> An agent that inherits the code can see what was done to make it fast, and it can carry on from there without fear of breaking it.</p>
+<p>How a question gets answered in the first place is the subject of <a href="proof.html">Prove it or check it</a>. <a href="safety.html">Bugs that can’t happen</a> compares what other languages test, and when.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

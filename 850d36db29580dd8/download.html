@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try the ZAPT preview · ZAPT</title>
+<meta name="description" content="The checker and compiler for x86-64 Linux, with five real projects translated into ZAPT that you can check, build and run yourself.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" >Blog</a>
+
+<a href="download.html" aria-current="page">Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small>Download</small>
+<h1>Try the ZAPT preview</h1><p>The checker and compiler for x86-64 Linux, with five real projects translated into ZAPT that you can check, build and run yourself.</p></div>
+<canvas width="720" height="480" data-art="download" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#please-excuse-the-rough-edges">Please excuse the rough edges</a><a href="#whats-inside">What&#39;s inside</a><a href="#how-to-run-it">How to run it</a><a href="#licence">Licence</a>
+</aside>
+<article><p><strong><a href="downloads/zapt-preview.tar.gz">Download zapt-preview.tar.gz</a></strong> (8.6 MB) · SHA-256 <code>60f5cb3733513c05d7fb21966b51ec4896262d8a10f51c34954033b24ae888e7</code></p>
+<h2 id="please-excuse-the-rough-edges">Please excuse the rough edges</h2>
+<p>We weren't planning to publish anything yet. Then <a href="rattle.html">Anthropic released Rattle</a>, and it seemed better to show working code now than to keep describing it. So this preview was put together quickly. The tools print messages written for our own use, and you'll see the name <em>apt</em> in some of the code, its comments and its error messages (<code>APT1002</code> and so on): that was ZAPT's development name, and we haven't finished renaming everything. We're sorry for the confusion. Beyond that, the package is bigger than it needs to be, and it has only been tried on a few machines. If something doesn't work, that's on us, not you.</p>
+<h2 id="whats-inside">What's inside</h2>
+<table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Translated from</th>
+<th>Runs on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>examples/jsmn</code></td>
+<td>jsmn, the JSON tokeniser in C</td>
+<td>Linux x86-64</td>
+</tr>
+<tr>
+<td><code>examples/zlib</code></td>
+<td>zlib 1.3.1, all 17,000 lines of it</td>
+<td>Linux x86-64</td>
+</tr>
+<tr>
+<td><code>examples/angstrom</code></td>
+<td>Angstrom 0.16.1, the OCaml parser combinators</td>
+<td>Linux x86-64</td>
+</tr>
+<tr>
+<td><code>examples/linux_fat</code></td>
+<td>Linux's FAT file system, on a model of the kernel in user space</td>
+<td>Linux x86-64</td>
+</tr>
+<tr>
+<td><code>examples/freertos</code></td>
+<td>the FreeRTOS kernel</td>
+<td>QEMU's AArch64 <code>virt</code> machine, bare metal</td>
+</tr>
+</tbody>
+</table>
+<p>Each example comes with test cases and the original program's answers to them. Its <code>run.sh</code> checks the ZAPT code, builds it and compares what the build answers with what the original answered.</p>
+<h2 id="how-to-run-it">How to run it</h2>
+<p>You need x86-64 Linux, about 1 GB of free disk, and <code>bash</code>, <code>python3</code> and <code>zstd</code>, which most distributions already have.</p>
+<pre><code>tar xzf zapt<span class="o">-</span>preview.tar.gz
+cd zapt<span class="o">-</span>preview
+.<span class="o">/</span>setup.sh
+cd examples<span class="o">/</span>zlib <span class="o">&amp;&amp;</span> .<span class="o">/</span>run.sh
+</code></pre>
+<p><code>setup.sh</code> downloads the tools the examples use into <code>deps/</code>, inside the same directory: clang 18, GNU ld, QEMU and the C library they run with, all from Ubuntu's package archive and each checked against its SHA-256. It installs nothing anywhere else and needs no root. Each example's <code>README.md</code> says what it is and what <code>run.sh</code> does.</p>
+<p>When you're done, delete the <code>zapt-preview</code> directory. That removes everything.</p>
+<h2 id="licence">Licence</h2>
+<p>The preview is for evaluation only. Please don't use it commercially or pass it on; the <code>LICENSE</code> file has the details. Each example's directory keeps the licence of the project it was translated from, and the Linux FAT translation is under Linux's own licence, GPL-2.0.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

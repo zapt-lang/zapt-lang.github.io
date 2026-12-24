@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One language, four jobs · ZAPT</title>
+<meta name="description" content="Write new software, translate what you have, make it faster, or find the bugs hiding in it.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" aria-current="page">Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" >Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small>Usage</small>
+<h1>One language, four jobs</h1><p>Write new software, translate what you have, make it faster, or find the bugs hiding in it.</p></div>
+<canvas width="720" height="480" data-art="uses" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#writing-code">Writing code</a><a href="#translating-existing-programs">Translating existing programs</a><a href="#tuning-for-speed-and-memory">Tuning for speed and memory</a><a href="#hunting-for-bugs">Hunting for bugs</a><a href="#working-in-the-real-world">Working in the real world</a><a href="#where-to-start">Where to start</a>
+</aside>
+<article><p>Most languages have a home. You’d pick one for a web service, another for a phone and a third for a chip. ZAPT is meant to be a <strong>universal language</strong>, because the reasons for having so many come mostly from the people who write them. <a href="why.html">Why a new language for agent programmers?</a> makes that argument in full.</p>
+<p>The same language covers the whole range:</p>
+<table>
+<thead>
+<tr>
+<th>What you’re building</th>
+<th>What it runs on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><rect class="b" x="3" y="6" width="26" height="20" rx="2"/><path d="M3 11h26M8 17l3 2-3 2M14 21h5"/></svg> An application or a command</td>
+<td>Linux</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path class="b" d="M5 5h6v22H5zM11 8h6v19h-6z"/><path fill="#d1ff62" d="m18 8 5-2 6 19-5 2z"/></svg> A library</td>
+<td>Another program, in ZAPT or in C</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M11 3v5M16 3v5M21 3v5M11 24v5M16 24v5M21 24v5M3 11h5M3 16h5M3 21h5M24 11h5M24 16h5M24 21h5"/><rect class="b" x="8" y="8" width="16" height="16" rx="2"/><rect fill="#d1ff62" x="13" y="13" width="6" height="6"/></svg> A device driver</td>
+<td>The hardware’s own registers</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path class="b" d="m16 3 13 6-13 6L3 9z"/><path d="m3 16 13 6 13-6"/><path fill="#d1ff62" d="m3 23 13 6 13-6-4-2-9 4-9-4z"/></svg> An operating system</td>
+<td>Nothing at all: the bare machine</td>
+</tr>
+</tbody>
+</table>
+<p>Here are two ends of that range.</p>
+<div class="tabs"><figure class="pane "><h3>An application</h3><pre tabindex="0"><code><span class="k">module</span> hello;
+
+<span class="k">import</span> sys.io.stream;
+
+<span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">let</span> _: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span>
+    stream.<span class="f">write_stdout</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(sys, <span class="s">"Hello from Linux\n"</span>);
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>The program is handed <code>sys</code>, and everything it does to the outside world goes through it.</p></figcaption></figure><figure class="pane "><h3>A bare machine</h3><pre tabindex="0"><code><span class="k">module</span> pc <span class="f">target</span>(arch <span class="o">=</span> x86_64);
+
+<span class="k">import</span> machine.board.qemu_q35;
+
+<span class="k">fn</span> <span class="f">main</span>(machine: <span class="o">*</span><span class="r">'static</span> <span class="t">Machine</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  qemu_q35.<span class="f">console_write</span>::<span class="o">&lt;</span><span class="r">'static</span><span class="o">&gt;</span>(machine, <span class="s">"Hello from a PC\n"</span>);
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre><figcaption><p>There’s no operating system here, so the program is handed the machine itself.</p></figcaption></figure></div>
+
+<p>The rules, the checker and the tools are the same in both. Only what the program is given at the start is different. <a href="system.html">The operating system is a parameter</a> goes further, down to writing a small driver.</p>
+<p>What would you do with it? We see four jobs.</p>
+<h2 id="writing-code"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><rect class="b" x="4" y="6" width="19" height="22" rx="2"/><path d="M9 13h7M9 18h4"/><path fill="#d1ff62" d="m14 23 1-5L26 6l4 4-11 12z"/></svg>Writing code</h2>
+<p>No AI model has been trained on ZAPT. There’s no mountain of ZAPT code on the internet for it to have read. So how can an agent write it?</p>
+<p>It reads the manual. We keep a <strong>guide for agents</strong> that describes the language, its libraries and the habits that work well. All of it comes to about <strong>80,000 tokens</strong>, the units in which a model reads text. That fits comfortably in what today’s models can hold at once.</p>
+<p>An agent rarely needs all of it. It starts with the main part and opens the chapters on memory, threads or speed when the job calls for them.</p>
+<p>This works because the language is <strong>small</strong> and says things in <strong>one way</strong>. Much of the notation also looks familiar to a model that has read a lot of Rust and C. What the guide doesn’t make clear, the checker does, one precise answer at a time.</p>
+<blockquote>
+<p>Any capable agent can write ZAPT, without special training.</p>
+</blockquote>
+<p>That has a useful consequence. ZAPT doesn’t need a particular model, or a connection to anyone:</p>
+<ul>
+<li><strong>The tools run on your own machines.</strong> The checker never calls out to a service or a model.</li>
+<li><strong>The guide is plain text,</strong> read like any other file.</li>
+<li><strong>An agent needs only the declarations</strong> of what it calls, so a modest model can work on a large program.</li>
+<li><strong>The checker decides what’s safe,</strong> not the model. A weaker model takes more attempts, but it can’t get an unsafe program accepted.</li>
+</ul>
+<p>So a firm whose code mustn’t leave the building can run the whole thing inside, with a model it hosts itself. <a href="local.html">Everything stays inside</a> explains how.</p>
+<p>You describe what you want in plain words:</p>
+<div class="panes"><figure class="pane"><h3>What you ask for</h3><pre tabindex="0"><code>Our weather stations send readings in batches.
+Collect them in a buffer, and refuse a batch that doesn&#39;t fit.
+A broken station may report any size at all.</code></pre></figure></div>
+
+<p>And among the functions that come back there may be one like this:</p>
+<div class="panes"><figure class="pane "><h3>What the agent writes</h3><pre tabindex="0"><code><span class="c">// Whether `incoming` more bytes fit in a buffer that already holds `used`.</span>
+<span class="k">fn</span> <span class="f">fits</span>(used: <span class="t">usize</span>, incoming: <span class="t">usize</span>, capacity: <span class="t">usize</span>) <span class="o">-&gt;</span> <span class="t">bool</span>
+<mark>  <span class="k">requires</span> (used <span class="o">&lt;=</span> capacity)</mark>
+{
+  <span class="k">let</span> available: <span class="t">usize</span> <span class="o">=</span> capacity <span class="o">-</span> used;
+  <span class="k">return</span> incoming <span class="o">&lt;=</span> available;
+}</code></pre><figcaption><p>The buffer belongs to the program, so its size can be promised. The batch comes from outside, so nothing is assumed about it.</p></figcaption></figure></div>
+
+<p>Read the declaration and you can see how the agent understood you:</p>
+<ul>
+<li><strong>The space already used</strong> never exceeds the capacity, and the checker makes sure of that at every call.</li>
+<li><strong>The incoming batch</strong> can be any size. Even an absurd number gets an ordinary yes or no.</li>
+</ul>
+<p>You don’t need to know ZAPT to work this way, but it helps to be able to read it. <a href="language.html">The tutorial</a> takes you there in eight steps.</p>
+<h2 id="translating-existing-programs"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><rect class="b" x="3" y="4" width="15" height="15" rx="2"/><rect fill="#d1ff62" x="14" y="13" width="15" height="15" rx="2"/><path d="M7 11h7m-3-3 3 3-3 3"/><path d="m18 21 3 3 5-6"/></svg>Translating existing programs</h2>
+<p>The name says what we had in mind. ZAPT stands for <em>ZAPT Agentic Programming Target</em>: a language to translate programs <strong>into</strong>.</p>
+<p>That may sound like the intermediate form inside a compiler, but it’s a different thing. A compiler’s intermediate form is written by a machine, for a machine, and thrown away a moment later. Names, structure and intentions are lost on the way.</p>
+<p>A ZAPT translation is <strong>source code</strong>. It keeps the original’s modules, and an agent or a person can read it, change it and go on working with it. From then on, it’s the program.</p>
+<p>The language was designed with this job in view, so very different code has somewhere to go:</p>
+<ul>
+<li><strong>Low-level code</strong>, such as C, finds the raw bytes, pointers and exact number sizes it relies on.</li>
+<li><strong>Code that leaves memory to the language</strong>, as in Java or OCaml, finds a way for related objects to live and end <a href="memory.html">together</a>.</li>
+</ul>
+<p>We have translated programs from <strong>C, C++, Rust, Go, Java, C#, OCaml and Haskell</strong>, and more languages are to come.</p>
+<p>What do you gain?</p>
+<ul>
+<li><strong>Safety.</strong> The translation goes through the same checker as any other ZAPT program. Whatever the original’s language allowed, reading past the end of a buffer isn’t possible in checked code, and neither are <a href="safety.html">the other bugs on this list</a>.</li>
+<li><strong>Often speed.</strong> Nothing runs in the background, memory is laid out deliberately, and a proof replaces a test wherever there is one.</li>
+<li><strong>A description.</strong> What each function needs and does is written down, perhaps for the first time.</li>
+</ul>
+<p>Two very different programs show the range.</p>
+<h3 id="freertos-from-c">FreeRTOS, from C</h3>
+<p><a href="https://github.com/FreeRTOS/FreeRTOS-Kernel">FreeRTOS</a> is a small operating system that runs inside countless devices. Its kernel decides which task runs next, passes messages between tasks and keeps the time.</p>
+<p>We translated that logic, and kept the original’s small machine-specific part, which switches the processor from one task to another. The translated kernel boots on two emulated boards with different processors. We also translated the version for several cores, and it matched the original on <strong>all 501 test cases</strong>.</p>
+<h3 id="angstrom-from-ocaml">Angstrom, from OCaml</h3>
+<p><a href="https://github.com/inhabitedtype/angstrom">Angstrom</a> is a library for writing parsers, the part of a program that makes sense of incoming text or data. OCaml is a language far from the hardware, and the library makes good use of that:</p>
+<ul>
+<li>Big parsers are put together from tiny ones, each a <strong>function passed around like a value</strong>.</li>
+<li>A parser can <strong>stop halfway</strong>, when the rest of a message hasn’t arrived yet, and pick up later where it left off.</li>
+</ul>
+<p>None of that looks like FreeRTOS, but it found a place in ZAPT too. The translation matched the original on <strong>all 661 test cases</strong>.</p>
+<h3 id="is-it-right">Is it right?</h3>
+<p>How do we know that a translation does what the original did? We don’t take the agent’s word for it. The original and the translation run side by side on the same inputs, including some the agent never saw. <a href="tools.html#the-fuzzer-and-the-equivalence-checker">More than a language</a> explains how. It’s testing, not proof, so a translation deserves the same care as any other new version before you rely on it.</p>
+<h2 id="tuning-for-speed-and-memory"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path class="b" d="M4 24a12 12 0 1 1 24 0z"/><path d="M8 20l1 1M16 12v2M24 20l-1 1"/><path d="m16 22 5-7"/><circle fill="#d1ff62" cx="16" cy="22" r="2.6"/></svg>Tuning for speed and memory</h2>
+<p>The first version that works is seldom the fastest. That’s true for people and for agents, and it’s why we treat tuning as a job of its own.</p>
+<p>Angstrom is a good example. Its first correct translation was already quicker than the original in most tests, but in the worst one it needed 2.7 times as many processor cycles. After tuning, that same test needed a quarter of the original’s.</p>
+<table>
+<thead>
+<tr>
+<th>Compared with the original</th>
+<th>First working version</th>
+<th>After tuning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Processor cycles, typical test</td>
+<td>17% fewer</td>
+<td>72% fewer</td>
+</tr>
+<tr>
+<td>Processor cycles, worst test at first</td>
+<td>2.7 times as many</td>
+<td>76% fewer</td>
+</tr>
+<tr>
+<td>Memory, typical test</td>
+<td>9% more</td>
+<td>33% less</td>
+</tr>
+</tbody>
+</table>
+<p>In the end <strong>all twelve tests ran in half the original’s cycles or less</strong>. That holds against OCaml’s strongest optimiser too. Memory was less even: ten tests need less than the original, one needs a little more and one about twice as much.</p>
+<p>Tuning is a loop, and agents are well suited to loops:</p>
+<ol>
+<li><strong>Measure</strong> the original and the translation on the same work.</li>
+<li><strong>Find</strong> where the time or the memory goes.</li>
+<li><strong>Change one thing</strong>, such as where a buffer lives, or a test that a proof could replace.</li>
+<li><strong>Check</strong> that the results are still the same, and measure again.</li>
+</ol>
+<p>The checker makes the third step <strong>less frightening</strong>. The clever version of a loop is where mistakes like to hide. Here a change that breaks a safety rule is refused at once, so an agent can afford to be bold.</p>
+<p>You can stop at any point, and you can ask for a tuning round on code that was written in ZAPT from the start. <a href="performance.html">Proof makes code faster</a> shows where the speed comes from, and more of what we’ve measured.</p>
+<h2 id="hunting-for-bugs"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 10l6 4M4 18h6M5 26l6-4M28 10l-6 4M28 18h-6M27 26l-6-4M12 5l2 4M20 5l-2 4"/><ellipse class="b" cx="16" cy="18" rx="7" ry="10"/><path fill="#d1ff62" d="M10 13a7 5 0 0 1 12 0z"/><path d="M16 13v15"/></svg>Hunting for bugs</h2>
+<p>You might not want to replace a program at all. Translating it is still a remarkably good way to find out what’s wrong with it.</p>
+<p>A translator has to read every line and understand it. The checker then keeps asking awkward questions. <em>Can this be empty? What if that number is negative? Who said this fits?</em> In the original, the answer may exist only in the memory of somebody who left years ago. Sometimes there’s no good answer, and then you’ve found something.</p>
+<p>Running the two versions side by side catches more. When they disagree, one of them is wrong, and it isn’t always the new one.</p>
+<blockquote>
+<p>We have confirmed hundreds of bugs this way, some of them in the most widely used libraries there are.</p>
+</blockquote>
+<p>These are mature programs, tested for years by very good people. Some of the bugs give a <em>wrong answer</em> in a rare case, some <em>crash</em> the program, and some <em>touch memory they shouldn’t</em>.</p>
+<p>Every suspicion is <strong>tried on the original program</strong> before it counts. A disagreement can also come from a mistake in the translation or in the test, and a surprising answer may be exactly what the author intended.</p>
+<p>What you do with the findings is up to you. You can repair the original, keep it, and never run the translation at all.</p>
+<h2 id="working-in-the-real-world">Working in the real world</h2>
+<p>None of these jobs asks you to start again from nothing. ZAPT meets other code through C’s calling convention, the interface almost every language already speaks. ZAPT code can call C libraries and the operating system, and it can be built as an ordinary library that C, or anything that calls C, links against.</p>
+<p>So you can replace one library and leave everything around it alone. A module that calls foreign code says so in its first line, and the <a href="proof.html#what-cant-be-checked">risk map</a> lists every such place. <a href="neighbours.html">Good neighbours</a> shows a library passing its original’s tests and a kernel where C and ZAPT call each other.</p>
+<h2 id="where-to-start">Where to start</h2>
+<p>The jobs lead into one another. A translation gives you something to tune. Tuning needs the comparison with the original, and the comparison turns up bugs. But each is worth doing alone.</p>
+<p>If you have nothing to translate, start small and start new. <a href="language.html">The tutorial</a> builds a program that counts words.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

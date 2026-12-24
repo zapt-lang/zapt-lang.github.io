@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good neighbours · ZAPT</title>
+<meta name="description" content="No program starts from nothing. ZAPT is built to move into the software you already run, one piece at a time, next to everything that stays.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" aria-current="page">Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small><a href="blog.html">Blog</a> / Blog</small>
+<h1>Good neighbours</h1><p>No program starts from nothing. ZAPT is built to move into the software you already run, one piece at a time, next to everything that stays.</p></div>
+<canvas width="720" height="480" data-art="neighbours" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#the-common-tongue">The common tongue</a><a href="#replace-one-piece">Replace one piece</a><a href="#both-directions-in-one-system">Both directions in one system</a><a href="#trust-you-can-see">Trust you can see</a><a href="#what-comes-next">What comes next</a>
+</aside>
+<article><p>Every real system is a crowd. A phone runs C written in the 1990s next to Kotlin written last week. A server's Go calls a C library for compression and another for cryptography. An embedded board runs a vendor's C startup code that nobody will ever rewrite. Any new language that asks you to throw all of that away first is asking for something nobody can give.</p>
+<p>So ZAPT doesn't ask. It's designed to arrive one module at a time, to call the code around it and to be called by it. Nobody has to adopt it all at once.</p>
+<h2 id="the-common-tongue">The common tongue</h2>
+<p>Languages meet through C. Not C the language, but its <strong>calling convention</strong>: the agreed way to pass arguments, return results and lay out a structure in memory. Python, Go, Rust, Java, Swift and almost everything else can call a C function and be called back by one. It's the one interface everyone already speaks.</p>
+<p>ZAPT speaks it in both directions:</p>
+<ul>
+<li><strong>ZAPT calls C.</strong> A ZAPT module declares the C functions it uses, with their types written out, and calls them. The C library and the operating system's interfaces are reached this way.</li>
+<li><strong>C calls ZAPT.</strong> A ZAPT function can be exported under its own name with C's calling convention, and the build can produce an ordinary static library. To the program that links it, it looks like any other C library. It works as a callback too.</li>
+</ul>
+<p>Through that one door, ZAPT can sit next to anything that speaks C. That's almost everything.</p>
+<h2 id="replace-one-piece">Replace one piece</h2>
+<p>The safest way to bring in a new language is to replace a single library and change nothing else. The test is whether the rest of the system can tell.</p>
+<p>We tried that with <a href="https://github.com/lz4/lz4">lz4</a>, a widely used compression library. Its ZAPT translation was built as a library with the same functions under the same names, and lz4's <strong>own test programs</strong>, written in C for the original, were linked against it unchanged. They passed.</p>
+<p>That's the shape of a real migration: the library most exposed to hostile input is replaced first, everything that calls it stays as it is, and its own tests confirm the result.</p>
+<h2 id="both-directions-in-one-system">Both directions in one system</h2>
+<p>The <a href="download.html">preview you can download</a> has a sharper example. Its FreeRTOS kernel is ZAPT: the scheduler, the queues, the timers and the task lists. Around it, C stays where C belongs:</p>
+<ul>
+<li>the processor's port, which saves one task's registers and restores another's;</li>
+<li>the board's startup code and its serial output;</li>
+<li>the memory allocator;</li>
+<li>and the test programs, written in C against FreeRTOS's usual C interface.</li>
+</ul>
+<p>They link into one image and call each other all the time. The C tests call into the ZAPT kernel to create tasks and send messages, and the kernel calls back into the C port to switch between them. It boots on an emulated 64-bit Arm board, and its console output matches the original kernel's on every test case. You can run it yourself with one command.</p>
+<h2 id="trust-you-can-see">Trust you can see</h2>
+<p>Every line of foreign code is a line ZAPT can't check. So the question is not whether to trust it, but <strong>where</strong> the trust goes.</p>
+<p>In ZAPT, it goes in one marked place. A module that calls C says so in its first line, and that permission covers foreign calls and nothing else: every index and every addition in the module is still checked. The tools collect those modules into a <a href="proof.html#what-cant-be-checked">risk map</a>: the full list of what the program takes on trust, which a reviewer can read in an afternoon.</p>
+<p>That makes the guarantee easy to state. The checked code has no undefined behaviour, <strong>provided the C code it calls does what its declaration says</strong>. We'd rather tell you exactly where that line runs than promise more than any language can. If you want to shrink the map, translate the next library, and the line moves outward.</p>
+<h2 id="what-comes-next">What comes next</h2>
+<p>Not everything is there yet, and we'd rather say so:</p>
+<ul>
+<li><strong>Other languages meet ZAPT through C.</strong> There are no direct bindings to Python, Go or Java yet. Those languages reach ZAPT the way they reach any C library.</li>
+<li><strong>The Linux translations run in user space.</strong> Our translations of Linux file systems and drivers keep the kernel's own interfaces, but they run against a model of the kernel rather than inside a running one. Loading them into a real kernel is the next step.</li>
+</ul>
+<p>We think this is how a language for agents should behave. Agents are good at translation, but no team rewrites a whole system in one go, and no team should have to. ZAPT is meant to replace one piece, prove it, and move on to the next, next to everything that stays.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

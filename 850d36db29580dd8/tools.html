@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>More than a language · ZAPT</title>
+<meta name="description" content="A language used to be a syntax and a compiler. For agents, it’s everything that answers when they ask a question.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" >Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" aria-current="page">Tooling</a>
+
+<a href="blog.html" >Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small>Tooling</small>
+<h1>More than a language</h1><p>A language used to be a syntax and a compiler. For agents, it’s everything that answers when they ask a question.</p></div>
+<canvas width="720" height="480" data-art="tools" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading">
+<aside><small>On this page</small>
+<a href="#one-meaning-many-tools">One meaning, many tools</a><a href="#the-checker">The checker</a><a href="#the-prover">The prover</a><a href="#the-lint">The lint</a><a href="#the-interpreter">The interpreter</a><a href="#the-fuzzer-and-the-equivalence-checker">The fuzzer and the equivalence checker</a><a href="#working-together">Working together</a><a href="#more-to-come">More to come</a>
+</aside>
+<article><p>What do you get when you choose a programming language? The answer has changed at least twice.</p>
+<p>At first you got a <strong>syntax</strong> and a compiler for it. Fortran let people write formulas instead of machine instructions, and C gave them a portable way to talk to the machine. If you needed a hash table, you wrote one.</p>
+<p>Then the <strong>libraries</strong> came to matter as much. People chose Java for its class library, and Python because it came with batteries included. Knowing a language meant knowing what was already written in it.</p>
+<p>Then came the <strong>build and package systems</strong>. With npm, Cargo or Go modules, a single command fetches other people’s work, builds it with yours and runs the tests. Few people would start a new language today without one.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>What you got</th>
+<th>What it saved you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Syntax</td>
+<td>A compiler</td>
+<td>Writing machine instructions</td>
+</tr>
+<tr>
+<td>Libraries</td>
+<td>A standard library</td>
+<td>Writing the common parts yourself</td>
+</tr>
+<tr>
+<td>Packages</td>
+<td>A build and package system</td>
+<td>Finding, fetching and assembling everybody else’s</td>
+</tr>
+</tbody>
+</table>
+<p>Each step moved the centre of gravity away from the syntax. We think the next step follows from who is writing. An agent works in a loop. It writes something, asks whether it’s right, reads the answer and tries again. How well it does depends on how good those answers are.</p>
+<p>So we don’t think of ZAPT as a language in the old sense, a syntax with some utilities around it.</p>
+<blockquote>
+<p>ZAPT is an ecosystem: a set of tools that answer questions about a program, with the language as the thing they share.</p>
+</blockquote>
+<h2 id="one-meaning-many-tools">One meaning, many tools</h2>
+<p>This only works if all the tools agree on what a program means. In many languages they can’t quite. A C program that reads past the end of an array has no defined meaning, so a compiler, an interpreter and an analyser can each do something different, and all of them are right.</p>
+<p>An accepted ZAPT program <strong>always has a defined meaning</strong>. If the interpreter and the compiled program behave differently, one of them has a bug, and we can go and find it. That makes each tool a check on the others.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>The question it answers</th>
+<th>What comes back</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path class="b" d="M16 3 27 7v9c0 7-5 11-11 13C10 27 5 23 5 16V7z"/><path d="m11 16 4 4 7-8"/></svg> Checker</td>
+<td>Is this program safe to run?</td>
+<td>Yes, or the line and what is missing</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><circle class="b" cx="7" cy="25" r="4"/><circle class="b" cx="16" cy="15" r="4"/><circle fill="#d1ff62" cx="25" cy="6" r="4"/><path d="m10 22 3-4M19 12l3-3"/></svg> Prover</td>
+<td>Is there an argument for this step?</td>
+<td>A proof, or numbers that break it</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 7h16M4 13h8M4 19h6"/><circle class="b" cx="19" cy="18" r="7"/><path d="m24 23 5 5"/><path d="m16 18 2 2 4-4"/></svg> Lint</td>
+<td>Will the next reader follow this?</td>
+<td>The place, and often the exact edit</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 16h5M12 16c5 0 3-9 11-9M12 16c5 0 3 9 11 9M12 16h11"/><circle class="b" cx="6" cy="16" r="3.4"/><circle class="b" cx="26" cy="7" r="3"/><circle class="b" cx="26" cy="16" r="3"/><circle fill="#d1ff62" cx="26" cy="25" r="3"/></svg> Interpreter</td>
+<td>What does the program do, in any order of events?</td>
+<td>Every outcome it found</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><rect class="b" x="5" y="5" width="22" height="22" rx="4"/><circle cx="11" cy="11" r="1.6"/><circle cx="21" cy="21" r="1.6"/><circle cx="21" cy="11" r="1.6"/><circle cx="11" cy="21" r="1.6"/><circle fill="#d1ff62" cx="16" cy="16" r="2.4"/></svg> Fuzzer</td>
+<td>Is there an input nobody thought of?</td>
+<td>A small one that causes trouble</td>
+</tr>
+<tr>
+<td><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><circle class="b" cx="12" cy="16" r="9"/><circle class="b" cx="20" cy="16" r="9"/><path fill="#d1ff62" d="M16 8a9 9 0 0 1 0 16 9 9 0 0 1 0-16z"/><path d="M14 14h4M14 18h4"/></svg> Equivalence checker</td>
+<td>Does the new version behave like the old one?</td>
+<td>The first difference</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-checker"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path class="b" d="M16 3 27 7v9c0 7-5 11-11 13C10 27 5 23 5 16V7z"/><path d="m11 16 4 4 7-8"/></svg>The checker</h2>
+<p>The <strong>checker</strong> is the centre of it all. It reads the source and decides whether the program is accepted. It looks at types, at how long memory lives, at what each function may do, and at every operation that could go wrong. <a href="proof.html">Prove it or check it</a> explains what it asks, and <a href="safety.html">Bugs that can’t happen</a> lists what that rules out.</p>
+<p>For an agent, the refusal matters as much as the approval. It names the operation, says which fact is missing, and lists what it already knew when it got stuck. Where there’s one obvious repair, it spells that out. The answer comes as text for people or as structured data for a program.</p>
+<p>Here is a small function that works out how much of a buffer is free.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="c">// The number of bytes still free in a buffer.</span>
+<span class="k">fn</span> <span class="f">room</span>(size: <span class="t">u32</span>, used: <span class="t">u32</span>) <span class="o">-&gt;</span> <span class="t">u32</span> {
+<mark>  <span class="k">return</span> size <span class="o">-</span> used;</mark>
+}</code></pre><figcaption><p>Refused: nothing says that <code>used</code> can’t be larger than <code>size</code>.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><span class="c">// The number of bytes still free in a buffer.</span>
+<span class="k">fn</span> <span class="f">room</span>(size: <span class="t">u32</span>, used: <span class="t">u32</span>) <span class="o">-&gt;</span> <span class="t">u32</span>
+<mark>  <span class="k">requires</span> (used <span class="o">&lt;=</span> size)</mark>
+{
+  <span class="k">return</span> size <span class="o">-</span> used;
+}</code></pre><figcaption><p>The condition is part of the declaration, so every caller has to meet it.</p></figcaption></figure></div>
+
+<p>The checker gives <strong>no warnings</strong>. A thing is either allowed or it isn’t, so nobody has to decide which of two hundred messages can be ignored.</p>
+<h2 id="the-prover"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><circle class="b" cx="7" cy="25" r="4"/><circle class="b" cx="16" cy="15" r="4"/><circle fill="#d1ff62" cx="25" cy="6" r="4"/><path d="m10 22 3-4M19 12l3-3"/></svg>The prover</h2>
+<p>The checker follows short arguments by itself. When a longer one is needed, the <strong>prover</strong> goes looking for it. It tries several methods in turn, including two automatic solvers, and writes down what it finds. The checker then confirms every step, so a mistake in the prover can’t let a bad program through.</p>
+<p>It’s just as useful when it fails. Often it returns a set of numbers that satisfy everything the program has stated and still break the operation. For the refused version of <code>room</code> above, it answers with a buffer of size 0 that has 1 byte in use.</p>
+<p>An agent can do a lot with that. Either such a buffer can really turn up, and the program has a bug, or it can’t, and the program should say so. Here it should say so, and the second tab does.</p>
+<h2 id="the-lint"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 7h16M4 13h8M4 19h6"/><circle class="b" cx="19" cy="18" r="7"/><path d="m24 23 5 5"/><path d="m16 18 2 2 4-4"/></svg>The lint</h2>
+<p>A program can be perfectly <em>safe</em> and still be hard to <em>read</em>. The <strong>lint</strong> looks after the reader. It asks for a comment on every function, points out values that are never used, and wants a label on arguments that could be mixed up.</p>
+<div class="tabs"><figure class="pane "><h3>Before</h3><pre tabindex="0"><code><mark><span class="k">let</span> size: <span class="t">usize</span> <span class="o">=</span> <span class="f">span</span>(<span class="n">4usize</span>, <span class="n">9usize</span>);</mark></code></pre><figcaption><p>Which number is which? Swapping them wouldn’t be a type error.</p></figcaption></figure><figure class="pane "><h3>After</h3><pre tabindex="0"><code><mark><span class="k">let</span> size: <span class="t">usize</span> <span class="o">=</span> <span class="f">span</span>(<span class="o">/*</span> start <span class="o">*/</span> <span class="n">4usize</span>, <span class="o">/*</span> end <span class="o">*/</span> <span class="n">9usize</span>);</mark></code></pre><figcaption><p>The labels are comments, but the lint checks them against the declaration.</p></figcaption></figure></div>
+
+<p>The list of rules is short, and many of them come with an exact edit, so an agent can apply them without thinking about it. The lint never decides whether a program is accepted. That’s the checker’s job, and we keep the two apart: one is about being right, the other about being understood.</p>
+<h3 id="comments-back-to-front">Comments, back to front</h3>
+<p>We’re also teaching the lint a small trick that we’ve grown fond of. Agents will write a function’s comment <em>last</em>, underneath the function, and the lint will carry it up to where readers expect it.</p>
+<div class="tabs"><figure class="pane "><h3>As the agent writes it</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">digit</span>(b: <span class="t">u8</span>) <span class="o">-&gt;</span> <span class="t">Option</span><span class="o">&lt;</span><span class="t">u8</span><span class="o">&gt;</span> {
+  <span class="k">if</span> b <span class="o">&lt;</span> <span class="n">48u8</span> <span class="k">or</span> b <span class="o">&gt;</span> <span class="n">57u8</span> {
+    <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">u8</span><span class="o">&gt;</span>::<span class="t">None</span>;
+  }
+  <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">u8</span><span class="o">&gt;</span>::<span class="t">Some</span> { value: b <span class="o">-</span> <span class="n">48u8</span> };
+}
+<span class="c">//-- The value of an ASCII digit, 0 to 9.</span>
+<span class="c">//-- None for any other byte.</span></code></pre><figcaption><p>The comment comes after the code it describes.</p></figcaption></figure><figure class="pane "><h3>As the lint leaves it</h3><pre tabindex="0"><code><span class="c">// The value of an ASCII digit, 0 to 9.</span>
+<span class="c">// None for any other byte.</span>
+<span class="k">fn</span> <span class="f">digit</span>(b: <span class="t">u8</span>) <span class="o">-&gt;</span> <span class="t">Option</span><span class="o">&lt;</span><span class="t">u8</span><span class="o">&gt;</span> {
+  <span class="k">if</span> b <span class="o">&lt;</span> <span class="n">48u8</span> <span class="k">or</span> b <span class="o">&gt;</span> <span class="n">57u8</span> {
+    <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">u8</span><span class="o">&gt;</span>::<span class="t">None</span>;
+  }
+  <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">u8</span><span class="o">&gt;</span>::<span class="t">Some</span> { value: b <span class="o">-</span> <span class="n">48u8</span> };
+}</code></pre><figcaption><p>The comment and the declaration can be read together, without the body.</p></figcaption></figure></div>
+
+<p>Why go to the trouble? A language model writes from top to bottom. If the comment comes first, it describes code that doesn’t exist yet. It’s a guess, and often it does little more than repeat the function’s name.</p>
+<p>If the comment comes last, the code is already there to be read. To describe it, the agent has to go back over what it wrote: what comes out, and what happens in the odd cases. That amounts to a <strong>free review</strong>. An agent that writes “None for any other byte” has just had to ask itself whether that’s true.</p>
+<p>So why not leave it at the bottom? Because everyone who comes later starts at the top, and that includes agents. An agent can only keep so much in view at once, and it does better when what it sees is what it needs. With the comment beside the declaration, one short piece of text says how to call the function, what it requires and what it does. The agent can take in those few lines and often skip the body altogether.</p>
+<p>A person reads the same way: first what a function is for, then how it works, if they still need to know. So the comment is written where it’s easiest to get right and kept where it’s most useful, and the lint does the carrying.</p>
+<h2 id="the-interpreter"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 16h5M12 16c5 0 3-9 11-9M12 16c5 0 3 9 11 9M12 16h11"/><circle class="b" cx="6" cy="16" r="3.4"/><circle class="b" cx="26" cy="7" r="3"/><circle class="b" cx="26" cy="16" r="3"/><circle fill="#d1ff62" cx="26" cy="25" r="3"/></svg>The interpreter</h2>
+<p>The <strong>interpreter</strong> runs the program directly from its source, without compiling it. It’s slow, because it’s meant to be simple rather than fast. It serves as the reference that compiled programs are compared with.</p>
+<p>It really earns its place when several things happen at once. Here two clerks sell tickets from the same desk, and there’s one ticket left.</p>
+<div class="tabs"><figure class="pane "><h3>Sells it twice</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Desk</span> { left: <span class="t">u32</span> }
+
+<span class="c">// Sells one ticket if there is one, and says how many it sold.</span>
+<span class="k">fn</span> <span class="f">sell</span><span class="o">&lt;</span><span class="r">'t</span>, <span class="r">'r</span>, <span class="r">'L</span> <span class="f">rank</span>(<span class="n">1</span>)<span class="o">&gt;</span>(a: <span class="o">*</span><span class="r">'t</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'t</span><span class="o">&gt;</span>, desk: <span class="o">*</span><span class="k">ro</span> <span class="r">'r</span> <span class="t">Mutex</span><span class="o">&lt;</span><span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>) <span class="o">-&gt;</span> <span class="t">u32</span>
+  <span class="k">effects</span> (<span class="k">may_block</span>) <span class="f">acquires</span>(<span class="n">1</span>)
+{
+  <span class="k">let</span> look: <span class="t">Guard</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Mutex</span>::<span class="f">lock</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(desk);
+  <span class="k">let</span> left: <span class="t">u32</span> <span class="o">=</span> <span class="t">Guard</span>::<span class="f">data</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(look).<span class="o">*</span>.left;
+  <span class="t">Mutex</span>::<span class="f">unlock</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(look);
+  <span class="k">if</span> left <span class="o">==</span> <span class="n">0u32</span> { <span class="k">return</span> <span class="n">0u32</span>; }
+
+<mark>  <span class="k">let</span> sale: <span class="t">Guard</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Mutex</span>::<span class="f">lock</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(desk);</mark>
+  <span class="k">let</span> d: <span class="o">*</span><span class="k">guarded</span>(<span class="r">'L</span>) <span class="r">'r</span> <span class="t">Desk</span> <span class="o">=</span> <span class="t">Guard</span>::<span class="f">data</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(sale);
+  d.<span class="o">*</span>.left <span class="o">=</span> left <span class="o">-</span> <span class="n">1u32</span>;
+  <span class="t">Mutex</span>::<span class="f">unlock</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(sale);
+  <span class="k">return</span> <span class="n">1u32</span>;
+}</code></pre><figcaption><p>The first lock is released before the second is taken. In between, the other clerk can look too.</p></figcaption></figure><figure class="pane accepted"><h3>Sells it once</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Desk</span> { left: <span class="t">u32</span> }
+
+<span class="c">// Sells one ticket if there is one, and says how many it sold.</span>
+<span class="k">fn</span> <span class="f">sell</span><span class="o">&lt;</span><span class="r">'t</span>, <span class="r">'r</span>, <span class="r">'L</span> <span class="f">rank</span>(<span class="n">1</span>)<span class="o">&gt;</span>(a: <span class="o">*</span><span class="r">'t</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'t</span><span class="o">&gt;</span>, desk: <span class="o">*</span><span class="k">ro</span> <span class="r">'r</span> <span class="t">Mutex</span><span class="o">&lt;</span><span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>) <span class="o">-&gt;</span> <span class="t">u32</span>
+  <span class="k">effects</span> (<span class="k">may_block</span>) <span class="f">acquires</span>(<span class="n">1</span>)
+{
+  <span class="k">let</span> g: <span class="t">Guard</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Mutex</span>::<span class="f">lock</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(desk);
+  <span class="k">defer</span> { <span class="t">Mutex</span>::<span class="f">unlock</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(g); }
+  <span class="k">let</span> d: <span class="o">*</span><span class="k">guarded</span>(<span class="r">'L</span>) <span class="r">'r</span> <span class="t">Desk</span> <span class="o">=</span> <span class="t">Guard</span>::<span class="f">data</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'L</span>, <span class="t">Desk</span><span class="o">&gt;</span>(g);
+  <span class="k">let</span> left: <span class="t">u32</span> <span class="o">=</span> d.<span class="o">*</span>.left;
+  <span class="k">if</span> left <span class="o">==</span> <span class="n">0u32</span> { <span class="k">return</span> <span class="n">0u32</span>; }
+<mark>  d.<span class="o">*</span>.left <span class="o">=</span> left <span class="o">-</span> <span class="n">1u32</span>;</mark>
+  <span class="k">return</span> <span class="n">1u32</span>;
+}</code></pre><figcaption><p>Looking and selling happen under one lock.</p></figcaption></figure></div>
+
+<p>The checker accepts both versions, and it’s right to. Every access holds the lock, so no memory is misused. But the first one can sell the same ticket twice.</p>
+<p>We compiled it and ran it <strong>ten thousand times</strong>. It sold one ticket every time. A test would have passed, and the bug would have gone out to customers.</p>
+<p>The interpreter controls which clerk goes next, so it can try <strong>every order that makes a difference</strong>. In well under a second it reported two possible results: one ticket sold, or two.</p>
+<p>For a large program there are too many orders to try them all. Then the interpreter samples them, and says that it did.</p>
+<h2 id="the-fuzzer-and-the-equivalence-checker"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><rect class="b" x="5" y="5" width="22" height="22" rx="4"/><circle cx="11" cy="11" r="1.6"/><circle cx="21" cy="21" r="1.6"/><circle cx="21" cy="11" r="1.6"/><circle cx="11" cy="21" r="1.6"/><circle fill="#d1ff62" cx="16" cy="16" r="2.4"/></svg>The fuzzer and the equivalence checker</h2>
+<p>The next two tools were made for a common job: replacing a program that already works. Suppose an agent has rewritten a C library in ZAPT. The checker says it’s safe. Does it still do the same thing?</p>
+<p>The <strong>equivalence checker</strong> runs both versions on the same input and compares what comes out. You decide what counts as the same. For a command, it might be the output, the exit code and the files it wrote. For a library, it might be the results of each call.</p>
+<p>That leaves the choice of inputs, and people are bad at imagining strange ones. The <strong>fuzzer</strong> makes them up. It starts from ordinary examples, changes them, and watches which parts of the program each new input reaches. An input that gets somewhere new is kept and changed again. It can try far more cases in an hour than anyone would write by hand.</p>
+<p>Take a program that counts words. It needs to know which bytes separate one word from the next.</p>
+<div class="tabs"><figure class="pane "><h3>The rewrite</h3><pre tabindex="0"><code><span class="c">// Whether a byte separates two words.</span>
+<span class="k">fn</span> <span class="f">is_space</span>(b: <span class="t">u8</span>) <span class="o">-&gt;</span> <span class="t">bool</span> {
+  <span class="k">match</span> b {
+<mark>    <span class="n">32u8</span> <span class="o">|</span> <span class="n">9u8</span> <span class="o">|</span> <span class="n">10u8</span> <span class="o">|</span> <span class="n">13u8</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="k">true</span>; },</mark>
+    _ <span class="o">=&gt;</span> { <span class="k">return</span> <span class="k">false</span>; },
+  }
+}</code></pre><figcaption><p>Space, tab, newline and carriage return. What else is there?</p></figcaption></figure><figure class="pane accepted"><h3>After the repair</h3><pre tabindex="0"><code><span class="c">// Whether a byte separates two words.</span>
+<span class="k">fn</span> <span class="f">is_space</span>(b: <span class="t">u8</span>) <span class="o">-&gt;</span> <span class="t">bool</span> {
+  <span class="k">match</span> b {
+<mark>    <span class="n">32u8</span> <span class="o">|</span> <span class="n">9u8</span> <span class="o">|</span> <span class="n">10u8</span> <span class="o">|</span> <span class="n">11u8</span> <span class="o">|</span> <span class="n">12u8</span> <span class="o">|</span> <span class="n">13u8</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="k">true</span>; },</mark>
+    _ <span class="o">=&gt;</span> { <span class="k">return</span> <span class="k">false</span>; },
+  }
+}</code></pre><figcaption><p>Two old control characters, 11 and 12, count as spaces in C.</p></figcaption></figure></div>
+
+<p>The first version is perfectly safe, and it’s right for every text you’re likely to try. A fuzzer has no idea what a likely text is. Sooner or later it puts byte 11 between two letters, and there the original counts two words and the rewrite counts one.</p>
+<p>When the two versions disagree, the tools shrink the input while it still shows the difference, and save it so that anyone can repeat it. The new version isn’t always at fault. Sometimes the difference is an old bug in the original.</p>
+<p>How do we know the fuzzer would notice a mistake? We make some. The tools plant small errors in the new version, one at a time, and count how many are caught. If too many get through, the testing needs work, whatever it says about the program.</p>
+<p>None of this is a <strong>proof</strong>. It says that no difference turned up in the inputs that were tried. That is a different kind of answer from the checker’s, and we’re careful not to mix them up.</p>
+<h2 id="working-together">Working together</h2>
+<p>Put these tools in a row and you have a way of working.</p>
+<figure class="layers">
+<div><strong>Write</strong><span>The checker says if it’s safe, the lint if it’s clear.</span></div>
+<div><strong>Try</strong><span>The interpreter shows what it does. The fuzzer looks for surprises.</span></div>
+<div><strong>Hand over</strong><span>The code goes on with its proofs and its test cases.</span></div>
+<figcaption>Each answer goes back to the author</figcaption>
+</figure>
+
+<p>A person joins in where judgement is needed. For them, the tools draw up two lists: the <a href="proof.html#what-cant-be-checked">risk map</a> shows what the program takes on trust, and the <a href="performance.html#the-cost-map">cost map</a> shows what it still tests while running.</p>
+<p>It also matters which tools have to be trusted. The prover, the lint and the fuzzer can all be wrong without making an unsafe program look safe. That leaves us free to improve them, replace them, or let somebody else write a better one. The checker and the compiler are the parts you rely on, so those are the parts we keep strict.</p>
+<h2 id="more-to-come">More to come</h2>
+<p>A tool set is never finished, and this one has gaps you would notice. There’s no package manager for sharing ZAPT libraries between projects. We’d also like the compiler’s output to be checked against the source each time, so that you’d have one less thing to trust.</p>
+<p>Software engineering has many good ideas that never became everyday tools, often because they asked too much patience of people. Agents have patience to spare, so we keep exploring them:</p>
+<ul>
+<li><strong>Model checking</strong> tries every state a system can reach, instead of the few a test happens to visit. The two clerks above are a small taste of it.</li>
+<li><strong>Symbolic execution</strong> runs a program on unknowns instead of numbers, and works out which input would lead down a given path. It can help a fuzzer past a test that random changes would never get through.</li>
+<li><strong>Deterministic replay</strong> records a run so that it can be repeated exactly. A failure that happens once in a million runs then happens every time you ask.</li>
+<li><strong>Time travel</strong> goes a step further and lets you move backwards through a run, from the moment something broke to the moment it went wrong.</li>
+</ul>
+<p>Each of them becomes easier when a program has one clear meaning and says openly what it touches. Anybody can write a tool that asks something new, and it will be talking about the same program as all the others.</p>
+<p>So stay tuned. Meanwhile, if you’d like to see the language they share, <a href="language.html">the tutorial</a> builds a small program in eight steps.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>

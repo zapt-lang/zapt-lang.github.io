@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn ZAPT in eight steps · ZAPT</title>
+<meta name="description" content="Build one small program from start to finish. Along the way the checker catches four classic bugs and a silent conversion, all before the program runs.">
+<link rel="stylesheet" href="style.css">
+<script src="drawing.js" defer></script>
+</head>
+<body>
+
+
+<header><a class="logo" href="index.html"><i></i>ZAPT</a>
+<nav>
+<a href="why.html" >Why ZAPT</a>
+
+<a href="language.html" aria-current="page">Language Tutorial</a>
+
+<a href="safety.html" >Safety</a>
+
+<a href="uses.html" >Usage</a>
+
+<a href="tools.html" >Tooling</a>
+
+<a href="blog.html" >Blog</a>
+
+<a href="download.html" >Download</a>
+</nav></header>
+<main>
+
+<div class="mast">
+<div><small>Language Tutorial</small>
+<h1>Learn ZAPT in eight steps</h1><p>Build one small program from start to finish. Along the way the checker catches four classic bugs and a silent conversion, all before the program runs.</p></div>
+<canvas width="720" height="480" data-art="language" aria-hidden="true"></canvas>
+</div>
+
+<div class="reading tour">
+<aside><small>On this page</small>
+<a href="#step-1"><b>1</b> Start with main</a><a href="#step-2"><b>2</b> Give the buffer a home</a><a href="#step-3"><b>3</b> Handle every result</a><a href="#step-4"><b>4</b> Stay inside the buffer</a><a href="#step-5"><b>5</b> Plan for overflow</a><a href="#step-6"><b>6</b> Read to the end</a><a href="#step-7"><b>7</b> Write a function</a><a href="#step-8"><b>8</b> Put it together</a>
+</aside>
+<article><p>In this tutorial, we give a short introduction to ZAPT: how a program gets its memory and its input, how it deals with things that can go wrong, and how it shows that it’s safe to run. You don’t need to know anything about the language beforehand. If you’ve read some C or Rust, much of it will look familiar.</p>
+<p>We use a word counter as our example. It counts the lines, words and bytes of its input, like the Unix tool <code>wc</code>, where a word is a run of bytes with no white space in it. It’s small enough to read in one sitting, and it still has to manage a buffer, read input of any size and keep counts that could overflow.</p>
+<p>We start with a program that does nothing and add one idea at a time. Most steps show two versions of the code. The first contains a mistake that’s easy to make, and the second puts it right.</p>
+<p>What finds the mistakes is the <strong>checker</strong>. It reads the source before anything is compiled, and refuses a program that could read out of bounds, overflow a number or use memory after it is freed (<a href="safety.html">the full list</a> is longer). You’ll see it at work in almost every step.</p>
+<p>Here is what the finished program does.</p>
+<div class="panes"><figure class="pane"><h3>Input</h3><pre tabindex="0"><code>Agents write the program.
+The checker reads it.
+Then it runs as native code.</code></pre></figure><figure class="pane"><h3>Output: lines, words, bytes</h3><pre tabindex="0"><code>3 14 77</code></pre></figure></div>
+
+<h2 id="step-1">Start with main</h2>
+<p>A ZAPT program receives its access to the operating system as a parameter, <code>sys</code>. There are <strong>no global variables</strong>, so a function can only use what its caller hands it. You can see from its first line whether it could read a file or print anything.</p>
+<p><strong>Every type is written out</strong>, down to the literals: <code>0i32</code> is a zero of type <code>i32</code>.</p>
+<div class="panes"><figure class="pane "><h3>The smallest version</h3><pre tabindex="0"><code><span class="k">module</span> wc;
+
+<span class="k">import</span> sys.io.stream;
+
+<span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre></figure></div>
+
+<h2 id="step-2">Give the buffer a home</h2>
+<p>The input could be any size, so the program will read it in pieces through a 4096-byte buffer. Memory comes from an <strong>arena</strong>, a pool you allocate from piece by piece and free all at once.</p>
+<p>The name <code>'a</code> stands for the arena’s lifetime. It is part of the buffer’s type: <code>[mut 'a u8]</code> is a writable slice of bytes that lives as long as <code>'a</code>. That is how the checker knows when the buffer is gone.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);
+<span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span>
+  <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+
+<span class="t">Arena</span>::<span class="f">free</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(a);
+<mark><span class="k">let</span> first: <span class="t">u8</span> <span class="o">=</span> buf[<span class="n">0usize</span>];</mark></code></pre><figcaption><p>The arena has been freed, so <code>buf</code> no longer exists.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);
+<span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span>
+  <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+
+<mark><span class="k">let</span> first: <span class="t">u8</span> <span class="o">=</span> buf[<span class="n">0usize</span>];</mark>
+<span class="t">Arena</span>::<span class="f">free</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(a);</code></pre><figcaption><p>The read happens while the arena is alive.</p></figcaption></figure></div>
+
+<p>An arena that is never freed by hand ends when its function returns. Our program relies on that.</p>
+<h2 id="step-3">Handle every result</h2>
+<p>Reading can fail. <code>read_stdin</code> returns a <strong><code>Result</code></strong>, which holds either the number of bytes read or an error. Ignoring it is easy to do in C. Here it is an error.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><mark>stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);</mark>
+<span class="k">return</span> <span class="n">0i32</span>;</code></pre><figcaption><p>The result of the read is never used.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><mark><span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);</mark>
+<mark><span class="k">match</span> r {</mark>
+  <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+    <span class="c">// The first n bytes of buf are input.</span>
+  },
+  <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> {
+    <span class="k">return</span> <span class="n">1i32</span>;
+  },
+}
+<span class="k">return</span> <span class="n">0i32</span>;</code></pre><figcaption><p><code>match</code> covers both outcomes. Leaving one out is also an error.</p></figcaption></figure></div>
+
+<p>To ignore a result on purpose, you write <code>let _</code> in front of it, where a reviewer can see it.</p>
+<details><summary>Show the whole program at this step</summary><pre tabindex="0"><code><span class="k">module</span> wc;
+
+<span class="k">import</span> sys.io.stream;
+
+<span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);
+  <span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span> <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+<mark>  <span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);</mark>
+<mark>  <span class="k">match</span> r {</mark>
+    <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+      <span class="c">// The first n bytes of buf are input.</span>
+    },
+    <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> {
+      <span class="k">return</span> <span class="n">1i32</span>;
+    },
+  }
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre></details>
+
+<h2 id="step-4">Stay inside the buffer</h2>
+<p>Next, look at each byte that was read and find the newlines. A newline is byte 10. The two versions differ by one character.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">var</span> i: <span class="t">usize</span> <span class="o">=</span> <span class="n">0usize</span>;
+<mark><span class="k">while</span> i <span class="o">&lt;=</span> n {</mark>
+  <span class="k">if</span> buf[i] <span class="o">==</span> <span class="n">10u8</span> {
+    <span class="c">// Found a newline.</span>
+  }
+  i <span class="o">=</span> i <span class="o">+</span> <span class="n">1usize</span>;
+}</code></pre><figcaption><p><code>i</code> can equal <code>n</code>. After a full read, <code>buf[n]</code> is one past the end.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><span class="k">var</span> i: <span class="t">usize</span> <span class="o">=</span> <span class="n">0usize</span>;
+<mark><span class="k">while</span> i <span class="o">&lt;</span> n {</mark>
+  <span class="k">if</span> buf[i] <span class="o">==</span> <span class="n">10u8</span> {
+    <span class="c">// Found a newline.</span>
+  }
+  i <span class="o">=</span> i <span class="o">+</span> <span class="n">1usize</span>;
+}</code></pre><figcaption><p>Inside the loop <code>i &lt; n</code>, so <code>buf[i]</code> is always in bounds.</p></figcaption></figure></div>
+
+<p>How does the checker know that <code>n</code> fits the buffer? The declaration of <code>read_stdin</code> says so, in its <code>ensures</code> clause:</p>
+<pre><code><span class="k">pub</span> <span class="k">fn</span> <span class="f">read_stdin</span><span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>, buf: [<span class="k">mut</span> <span class="r">'b</span> <span class="t">u8</span>])
+  <span class="o">-&gt;</span> <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span>
+  <span class="k">ensures</span> (<span class="k">result</span> <span class="k">is</span> <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> (n <span class="o">&lt;=</span> buf.len))
+</code></pre>
+<p>If the read succeeds with <code>n</code> bytes, then <code>n</code> is at most the buffer’s length. The declaration is all the checker uses when it checks a call. From <code>i &lt; n</code> and <code>n &lt;= buf.len</code> it concludes <code>i &lt; buf.len</code>. That settles the question, so the compiled program doesn’t test the index at all.</p>
+<details><summary>Show the whole program at this step</summary><pre tabindex="0"><code><span class="k">module</span> wc;
+
+<span class="k">import</span> sys.io.stream;
+
+<span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);
+  <span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span> <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+  <span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);
+  <span class="k">match</span> r {
+    <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+      <span class="k">var</span> i: <span class="t">usize</span> <span class="o">=</span> <span class="n">0usize</span>;
+<mark>      <span class="k">while</span> i <span class="o">&lt;</span> n {</mark>
+        <span class="k">if</span> buf[i] <span class="o">==</span> <span class="n">10u8</span> {
+          <span class="c">// Found a newline.</span>
+        }
+        i <span class="o">=</span> i <span class="o">+</span> <span class="n">1usize</span>;
+      }
+    },
+    <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> {
+      <span class="k">return</span> <span class="n">1i32</span>;
+    },
+  }
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre></details>
+
+<h2 id="step-5">Plan for overflow</h2>
+<p>In ZAPT <code>lines + 1</code> means the <strong>true sum</strong>, so the program has to show that the sum fits. Nothing here limits how long the input is.</p>
+<p><code>checked_add</code> does the test at run time and returns an <code>Option</code>: <code>Some</code> with the sum, or <code>None</code> if it doesn’t fit. You choose what happens then. This program exits with status 2.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">if</span> buf[i] <span class="o">==</span> <span class="n">10u8</span> {
+<mark>  lines <span class="o">=</span> lines <span class="o">+</span> <span class="n">1u64</span>;</mark>
+}</code></pre><figcaption><p><code>lines</code> could already be the largest <code>u64</code>.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><span class="k">if</span> buf[i] <span class="o">==</span> <span class="n">10u8</span> {
+<mark>  <span class="k">match</span> <span class="f">checked_add</span>(lines, <span class="n">1u64</span>) {</mark>
+    <span class="t">Option</span>::<span class="t">Some</span> { value: l } <span class="o">=&gt;</span> { lines <span class="o">=</span> l; },
+    <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">2i32</span>; },
+  }
+}</code></pre><figcaption><p>Both cases are handled, and the cost is visible in the source.</p></figcaption></figure></div>
+
+<details><summary>Show the whole program at this step</summary><pre tabindex="0"><code><span class="k">module</span> wc;
+
+<span class="k">import</span> sys.io.stream;
+
+<span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);
+  <span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span> <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+  <span class="k">var</span> lines: <span class="t">u64</span> <span class="o">=</span> <span class="n">0u64</span>;
+  <span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);
+  <span class="k">match</span> r {
+    <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+      <span class="k">var</span> i: <span class="t">usize</span> <span class="o">=</span> <span class="n">0usize</span>;
+      <span class="k">while</span> i <span class="o">&lt;</span> n {
+        <span class="k">if</span> buf[i] <span class="o">==</span> <span class="n">10u8</span> {
+<mark>          <span class="k">match</span> <span class="f">checked_add</span>(lines, <span class="n">1u64</span>) {</mark>
+            <span class="t">Option</span>::<span class="t">Some</span> { value: l } <span class="o">=&gt;</span> { lines <span class="o">=</span> l; },
+            <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">2i32</span>; },
+          }
+        }
+        i <span class="o">=</span> i <span class="o">+</span> <span class="n">1usize</span>;
+      }
+    },
+    <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> {
+      <span class="k">return</span> <span class="n">1i32</span>;
+    },
+  }
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre></details>
+
+<h2 id="step-6">Read to the end</h2>
+<p>Wrap the read in a loop and stop when it returns zero bytes. The byte total needs one more decision, because <code>bytes</code> is a <code>u64</code> and <code>n</code> is a <code>usize</code>. ZAPT <strong>never converts between types on its own</strong>.</p>
+<div class="tabs"><figure class="pane rejected"><h3>Rejected</h3><pre tabindex="0"><code><span class="k">while</span> <span class="k">true</span> {
+  <span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);
+  <span class="k">match</span> r {
+    <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+      <span class="k">if</span> n <span class="o">==</span> <span class="n">0usize</span> { <span class="k">break</span>; }
+<mark>      bytes <span class="o">=</span> bytes <span class="o">+</span> n;</mark>
+      <span class="c">// Count the newlines, as before.</span>
+    },
+    <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">1i32</span>; },
+  }
+}</code></pre><figcaption><p>A <code>u64</code> and a <code>usize</code> can’t be added.</p></figcaption></figure><figure class="pane accepted"><h3>Accepted</h3><pre tabindex="0"><code><span class="k">while</span> <span class="k">true</span> {
+  <span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);
+  <span class="k">match</span> r {
+    <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+      <span class="k">if</span> n <span class="o">==</span> <span class="n">0usize</span> { <span class="k">break</span>; }
+<mark>      <span class="k">match</span> <span class="f">checked_add</span>(bytes, <span class="f">zext</span>::<span class="o">&lt;</span><span class="t">u64</span><span class="o">&gt;</span>(n)) {</mark>
+        <span class="t">Option</span>::<span class="t">Some</span> { value: b } <span class="o">=&gt;</span> { bytes <span class="o">=</span> b; },
+        <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">2i32</span>; },
+      }
+      <span class="c">// Count the newlines, as before.</span>
+    },
+    <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">1i32</span>; },
+  }
+}</code></pre><figcaption><p><code>zext</code> widens <code>n</code> to a <code>u64</code>. The sum is checked as before.</p></figcaption></figure></div>
+
+<details><summary>Show the whole program at this step</summary><pre tabindex="0"><code><span class="k">module</span> wc;
+
+<span class="k">import</span> sys.io.stream;
+
+<span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {
+  <span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);
+  <span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span> <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+  <span class="k">var</span> lines: <span class="t">u64</span> <span class="o">=</span> <span class="n">0u64</span>;
+  <span class="k">var</span> bytes: <span class="t">u64</span> <span class="o">=</span> <span class="n">0u64</span>;
+  <span class="k">while</span> <span class="k">true</span> {
+    <span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);
+    <span class="k">match</span> r {
+      <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+        <span class="k">if</span> n <span class="o">==</span> <span class="n">0usize</span> { <span class="k">break</span>; }
+<mark>        <span class="k">match</span> <span class="f">checked_add</span>(bytes, <span class="f">zext</span>::<span class="o">&lt;</span><span class="t">u64</span><span class="o">&gt;</span>(n)) {</mark>
+          <span class="t">Option</span>::<span class="t">Some</span> { value: b } <span class="o">=&gt;</span> { bytes <span class="o">=</span> b; },
+          <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">2i32</span>; },
+        }
+        <span class="c">// Count the newlines, as before.</span>
+        <span class="k">var</span> i: <span class="t">usize</span> <span class="o">=</span> <span class="n">0usize</span>;
+        <span class="k">while</span> i <span class="o">&lt;</span> n {
+          <span class="k">if</span> buf[i] <span class="o">==</span> <span class="n">10u8</span> {
+            <span class="k">match</span> <span class="f">checked_add</span>(lines, <span class="n">1u64</span>) {
+              <span class="t">Option</span>::<span class="t">Some</span> { value: l } <span class="o">=&gt;</span> { lines <span class="o">=</span> l; },
+              <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">2i32</span>; },
+            }
+          }
+          i <span class="o">=</span> i <span class="o">+</span> <span class="n">1usize</span>;
+        }
+      },
+      <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">1i32</span>; },
+    }
+  }
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre></details>
+
+<h2 id="step-7">Write a function</h2>
+<p>Words are harder than lines, because one can start in one read and finish in the next. The program has to remember whether the last byte was inside a word. A struct keeps that flag together with the three totals.</p>
+<div class="tabs"><figure class="pane "><h3>Struct and function start</h3><pre tabindex="0"><code><span class="k">struct</span> <span class="f">Counts</span> {
+  lines: <span class="t">u64</span>,
+  words: <span class="t">u64</span>,
+  bytes: <span class="t">u64</span>,
+  in_word: <span class="t">bool</span>,
+}
+
+<span class="k">fn</span> <span class="f">count_chunk</span><span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(c: <span class="t">Counts</span>, chunk: [<span class="r">'b</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">Option</span><span class="o">&lt;</span><span class="t">Counts</span><span class="o">&gt;</span> {
+  <span class="k">var</span> lines: <span class="t">u64</span> <span class="o">=</span> c.lines;
+  <span class="k">var</span> words: <span class="t">u64</span> <span class="o">=</span> c.words;
+  <span class="k">var</span> inside: <span class="t">bool</span> <span class="o">=</span> c.in_word;
+  <span class="k">for</span> b <span class="k">in</span> chunk {
+    <span class="k">if</span> b <span class="o">==</span> <span class="n">10u8</span> {
+      <span class="k">match</span> <span class="f">checked_add</span>(lines, <span class="n">1u64</span>) {
+        <span class="t">Option</span>::<span class="t">Some</span> { value: l } <span class="o">=&gt;</span> { lines <span class="o">=</span> l; },
+        <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">Counts</span><span class="o">&gt;</span>::<span class="t">None</span>; },
+      }
+    }</code></pre><figcaption><p><code>for</code> visits each byte without an index, so there is no bound to prove.</p></figcaption></figure><figure class="pane "><h3>The call</h3><pre tabindex="0"><code><span class="k">let</span> chunk: [<span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span> <span class="f">freeze</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(buf[<span class="n">0usize</span>..n]);
+<span class="k">match</span> <span class="f">count_chunk</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(c, chunk) {
+  <span class="t">Option</span>::<span class="t">Some</span> { value: next } <span class="o">=&gt;</span> { c <span class="o">=</span> next; },
+  <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">2i32</span>; },
+}</code></pre><figcaption><p><code>freeze</code> passes the first <code>n</code> bytes as a read-only slice.</p></figcaption></figure></div>
+
+<p>The declaration tells a caller what it needs to know. <code>count_chunk</code> takes the totals so far and a read-only slice, <code>['b u8]</code>. It returns new totals, or <code>None</code> if one would overflow. It isn’t given <code>sys</code>, so it does no input or output.</p>
+<h2 id="step-8">Put it together</h2>
+<p>Here is the finished program. The numbers at the right lead back to the step that explains each line.</p>
+<p>One helper is new. <code>write_count</code> turns a number into decimal digits and prints it. The lifetime <code>'frame</code> belongs to the local variables of the function that is running.</p>
+<div class="panes"><figure class="pane "><h3>wc.zapt</h3><pre tabindex="0"><code><span class="k">module</span> wc;
+
+<span class="k">import</span> core.num.fmt;
+<span class="k">import</span> sys.io.stream;
+
+<span class="k">struct</span> <span class="f">Counts</span> {<a class="step-link" href="#step-7" aria-label="Explained in step 7">7</a>
+  lines: <span class="t">u64</span>,
+  words: <span class="t">u64</span>,
+  bytes: <span class="t">u64</span>,
+  in_word: <span class="t">bool</span>,
+}
+
+<span class="k">fn</span> <span class="f">is_space</span>(b: <span class="t">u8</span>) <span class="o">-&gt;</span> <span class="t">bool</span> {
+  <span class="k">match</span> b {
+    <span class="n">9u8</span> <span class="o">|</span> <span class="n">10u8</span> <span class="o">|</span> <span class="n">11u8</span> <span class="o">|</span> <span class="n">12u8</span> <span class="o">|</span> <span class="n">13u8</span> <span class="o">|</span> <span class="n">32u8</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="k">true</span>; },
+    _ <span class="o">=&gt;</span> { <span class="k">return</span> <span class="k">false</span>; },
+  }
+}
+
+<span class="c">// Adds one chunk to the totals. None means a total no longer fits.</span>
+<span class="k">fn</span> <span class="f">count_chunk</span><span class="o">&lt;</span><span class="r">'b</span><span class="o">&gt;</span>(c: <span class="t">Counts</span>, chunk: [<span class="r">'b</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> <span class="t">Option</span><span class="o">&lt;</span><span class="t">Counts</span><span class="o">&gt;</span> {<a class="step-link" href="#step-7" aria-label="Explained in step 7">7</a>
+  <span class="k">var</span> lines: <span class="t">u64</span> <span class="o">=</span> c.lines;
+  <span class="k">var</span> words: <span class="t">u64</span> <span class="o">=</span> c.words;
+  <span class="k">var</span> inside: <span class="t">bool</span> <span class="o">=</span> c.in_word;
+  <span class="k">for</span> b <span class="k">in</span> chunk {<a class="step-link" href="#step-7" aria-label="Explained in step 7">7</a>
+    <span class="k">if</span> b <span class="o">==</span> <span class="n">10u8</span> {
+      <span class="k">match</span> <span class="f">checked_add</span>(lines, <span class="n">1u64</span>) {<a class="step-link" href="#step-5" aria-label="Explained in step 5">5</a>
+        <span class="t">Option</span>::<span class="t">Some</span> { value: l } <span class="o">=&gt;</span> { lines <span class="o">=</span> l; },
+        <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">Counts</span><span class="o">&gt;</span>::<span class="t">None</span>; },
+      }
+    }
+    <span class="k">let</span> space: <span class="t">bool</span> <span class="o">=</span> <span class="f">is_space</span>(b);
+    <span class="k">if</span> <span class="k">not</span> space <span class="k">and</span> <span class="k">not</span> inside {
+      <span class="k">match</span> <span class="f">checked_add</span>(words, <span class="n">1u64</span>) {<a class="step-link" href="#step-5" aria-label="Explained in step 5">5</a>
+        <span class="t">Option</span>::<span class="t">Some</span> { value: w } <span class="o">=&gt;</span> { words <span class="o">=</span> w; },
+        <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">Counts</span><span class="o">&gt;</span>::<span class="t">None</span>; },
+      }
+    }
+    inside <span class="o">=</span> <span class="k">not</span> space;
+  }
+  <span class="k">match</span> <span class="f">checked_add</span>(c.bytes, <span class="f">zext</span>::<span class="o">&lt;</span><span class="t">u64</span><span class="o">&gt;</span>(chunk.len)) {<a class="step-link" href="#step-6" aria-label="Explained in step 6">6</a>
+    <span class="t">Option</span>::<span class="t">Some</span> { value: bytes } <span class="o">=&gt;</span> {
+      <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">Counts</span><span class="o">&gt;</span>::<span class="t">Some</span> {
+        value: <span class="t">Counts</span> {
+          lines: lines, words: words, bytes: bytes, in_word: inside,
+        },
+      };
+    },
+    <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="t">Option</span>::<span class="o">&lt;</span><span class="t">Counts</span><span class="o">&gt;</span>::<span class="t">None</span>; },
+  }
+}
+
+<span class="c">// Prints a number followed by one byte: a space or a newline.</span>
+<span class="k">fn</span> <span class="f">write_count</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'f</span><span class="o">&gt;</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>, a: <span class="o">*</span><span class="r">'f</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'r</span><span class="o">&gt;</span>, v: <span class="t">u64</span>, end: <span class="t">u8</span>) {
+  <span class="k">let</span> digits: [<span class="k">mut</span> <span class="r">'r</span> <span class="t">u8</span>] <span class="o">=</span> <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="t">u8</span><span class="o">&gt;</span>(a, <span class="n">21usize</span>, <span class="n">0u8</span>);
+  <span class="k">let</span> k: <span class="t">usize</span> <span class="o">=</span> fmt.<span class="f">format_u64</span>::<span class="o">&lt;</span><span class="r">'r</span><span class="o">&gt;</span>(digits, v);
+  <span class="k">if</span> k <span class="o">&lt;</span> digits.len {<a class="step-link" href="#step-4" aria-label="Explained in step 4">4</a>
+    digits[k] <span class="o">=</span> end;
+    <span class="k">let</span> text: [<span class="r">'r</span> <span class="t">u8</span>] <span class="o">=</span> <span class="f">freeze</span>::<span class="o">&lt;</span><span class="r">'r</span>, <span class="t">u8</span><span class="o">&gt;</span>(digits[<span class="n">0usize</span>..k <span class="o">+</span> <span class="n">1usize</span>]);
+    <span class="k">let</span> _: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">write_stdout</span>::<span class="o">&lt;</span><span class="r">'r</span><span class="o">&gt;</span>(sys, text);<a class="step-link" href="#step-3" aria-label="Explained in step 3">3</a>
+  }
+}
+
+<span class="k">fn</span> <span class="f">main</span>(sys: <span class="o">*</span><span class="r">'static</span> <span class="t">Sys</span>) <span class="o">-&gt;</span> <span class="t">i32</span> {<a class="step-link" href="#step-1" aria-label="Explained in step 1">1</a>
+  <span class="k">let</span> a: <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span> <span class="o">=</span> <span class="t">Arena</span>::<span class="f">new_root</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys);<a class="step-link" href="#step-2" aria-label="Explained in step 2">2</a>
+  <span class="k">let</span> buf: [<span class="k">mut</span> <span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span> <span class="t">Arena</span>::<span class="f">alloc_slice</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(<span class="o">&amp;</span>a, <span class="n">4096usize</span>, <span class="n">0u8</span>);
+  <span class="k">var</span> c: <span class="t">Counts</span> <span class="o">=</span>
+    <span class="t">Counts</span> { lines: <span class="n">0u64</span>, words: <span class="n">0u64</span>, bytes: <span class="n">0u64</span>, in_word: <span class="k">false</span> };
+  <span class="k">while</span> <span class="k">true</span> {<a class="step-link" href="#step-6" aria-label="Explained in step 6">6</a>
+    <span class="k">let</span> r: <span class="t">Result</span><span class="o">&lt;</span><span class="t">usize</span>, <span class="t">Errno</span><span class="o">&gt;</span> <span class="o">=</span> stream.<span class="f">read_stdin</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(sys, buf);
+    <span class="k">match</span> r {<a class="step-link" href="#step-3" aria-label="Explained in step 3">3</a>
+      <span class="t">Result</span>::<span class="t">Ok</span> { value: n } <span class="o">=&gt;</span> {
+        <span class="k">if</span> n <span class="o">==</span> <span class="n">0usize</span> { <span class="k">break</span>; }
+        <span class="k">let</span> chunk: [<span class="r">'a</span> <span class="t">u8</span>] <span class="o">=</span> <span class="f">freeze</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="t">u8</span><span class="o">&gt;</span>(buf[<span class="n">0usize</span>..n]);<a class="step-link" href="#step-7" aria-label="Explained in step 7">7</a>
+        <span class="k">match</span> <span class="f">count_chunk</span>::<span class="o">&lt;</span><span class="r">'a</span><span class="o">&gt;</span>(c, chunk) {
+          <span class="t">Option</span>::<span class="t">Some</span> { value: next } <span class="o">=&gt;</span> { c <span class="o">=</span> next; },
+          <span class="t">Option</span>::<span class="t">None</span> <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">2i32</span>; },
+        }
+      },
+      <span class="t">Result</span>::<span class="t">Err</span> { error: e } <span class="o">=&gt;</span> { <span class="k">return</span> <span class="n">1i32</span>; },
+    }
+  }
+  <span class="f">write_count</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="r">'frame</span><span class="o">&gt;</span>(sys, <span class="o">&amp;</span>a, c.lines, <span class="n">32u8</span>);
+  <span class="f">write_count</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="r">'frame</span><span class="o">&gt;</span>(sys, <span class="o">&amp;</span>a, c.words, <span class="n">32u8</span>);
+  <span class="f">write_count</span>::<span class="o">&lt;</span><span class="r">'a</span>, <span class="r">'frame</span><span class="o">&gt;</span>(sys, <span class="o">&amp;</span>a, c.bytes, <span class="n">10u8</span>);
+  <span class="k">return</span> <span class="n">0i32</span>;
+}</code></pre></figure></div>
+
+<div class="panes"><figure class="pane"><h3>Build and run</h3><pre tabindex="0"><code>$ zapt build wc.zapt -o wc
+$ ./wc &lt; sample.txt
+3 14 77</code></pre></figure></div>
+
+<p>The tests left at run time are the ones you can see: three calls to <code>checked_add</code>, and <code>k &lt; digits.len</code> before the last byte is stored. Every array index and all the other arithmetic was settled before the program ran, so the compiler adds no tests of its own for them.</p>
+<p>The checker shows that the program is <strong>safe</strong>. It doesn’t show that this is the <strong>right</strong> way to count words. That is still a job for tests, such as comparing the output with <code>wc</code>.</p>
+<p><strong>Where next?</strong> <a href="why.html">“Why a new language for agent programmers?”</a> explains why ZAPT asks for this much, <a href="memory.html">“A lifetime for every pointer”</a> goes further into arenas, and <a href="system.html">“The operating system is a parameter”</a> into <code>sys</code>. <a href="safety.html">“Bugs that can’t happen”</a> lists what the checker rules out and compares other languages. <a href="proof.html">“Prove it or check it”</a> and <a href="performance.html">“Proof makes code faster”</a> follow the checker’s questions further.</p></article>
+</div>
+
+
+
+</main>
+<footer><div><a class="logo" href="index.html"><i></i>ZAPT</a><p>ZAPT Agentic Programming Target</p></div>
+<div><strong>Explore</strong><a href="why.html">Why ZAPT</a><a href="language.html">Language Tutorial</a><a href="safety.html">Safety</a><a href="uses.html">Usage</a><a href="tools.html">Tooling</a><a href="blog.html">Blog</a><a href="download.html">Download</a></div>
+<div><strong>Source</strong><p>The source code isn’t public at the moment.</p><a href="release.html">About the release →</a></div></footer>
+</body></html>
