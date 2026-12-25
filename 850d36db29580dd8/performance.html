@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proof makes code faster · ZAPT</title>
-<meta name="description" content="We want safe code to run at least as fast as good C. Here is how we try, where it works and where it doesn’t yet.">
+<meta name="description" content="We want safe code to run at least as fast as good C. Here is how proof helps, and what we measured against the originals.">
 <link rel="stylesheet" href="style.css">
 <script src="drawing.js" defer></script>
 </head>
@@ -31,13 +31,13 @@
 
 <div class="mast">
 <div><small><a href="blog.html">Blog</a> / Performance</small>
-<h1>Proof makes code faster</h1><p>We want safe code to run at least as fast as good C. Here is how we try, where it works and where it doesn’t yet.</p></div>
+<h1>Proof makes code faster</h1><p>We want safe code to run at least as fast as good C. Here is how proof helps, and what we measured against the originals.</p></div>
 <canvas width="720" height="480" data-art="performance" aria-hidden="true"></canvas>
 </div>
 
 <div class="reading">
 <aside><small>On this page</small>
-<a href="#a-proof-costs-nothing">A proof costs nothing</a><a href="#when-you-have-to-check">When you have to check</a><a href="#the-cost-map">The cost map</a><a href="#going-past-c">Going past C</a><a href="#what-we-measured">What we measured</a><a href="#what-the-compiler-doesnt-know-yet">What the compiler doesn’t know yet</a><a href="#speed-you-can-account-for">Speed you can account for</a>
+<a href="#a-proof-costs-nothing">A proof costs nothing</a><a href="#when-you-have-to-check">When you have to check</a><a href="#the-cost-map">The cost map</a><a href="#going-past-c">Going past C</a><a href="#what-we-measured">What we measured</a><a href="#what-a-proof-tells-the-compiler">What a proof tells the compiler</a><a href="#speed-you-can-account-for">Speed you can account for</a>
 </aside>
 <article><p>Safe languages usually come with a small apology. The checks are cheap, we’re told. The collector is quick these days. You’ll hardly notice.</p>
 <p>We’d rather not apologise. Our standard is a program written properly in C.</p>
@@ -91,7 +91,7 @@
 <p>On our machine the second version ran about <strong>four times as fast</strong> as the first. The test itself is cheap. The trouble is that a loop that might stop at any moment can’t be processed eight numbers at a time.</p>
 <p>The compiler won’t move the test for you, because stopping earlier could change what the program does. So the choice stays with the author, and it’s there in the source for the next reader to question.</p>
 <h2 id="the-cost-map">The cost map</h2>
-<p>It would be easy to lose track of those tests in a large program. So the tools list them. This <strong>cost map</strong> has every place where an accepted program still tests something at run time, and says which of them can stop it. Here it is for the versions above.</p>
+<p>It would be easy to lose track of those tests in a large program. So the tools list them. This <strong>cost map</strong> has every safety check an accepted program still makes at run time, and says which of them can stop it. Here it is for the versions above.</p>
 <table>
 <thead>
 <tr>
@@ -118,7 +118,7 @@
 </tr>
 </tbody>
 </table>
-<p>The list is complete, because a test never appears unless somebody wrote it. That turns “where is the time going?” into a practical question. Measure the program and find the busy loops. Then look them up on the map. For each test in a busy loop, ask whether it could be proved, or moved out of the way.</p>
+<p>The list is complete, because a safety check never appears unless somebody wrote it. That turns “where is the time going?” into a practical question. Measure the program and find the busy loops. Then look them up on the map. For each check in a busy loop, ask whether it could be proved, or moved out of the way.</p>
 <p>An agent can work through that list by itself. It proposes a change, the checker says whether the change is safe, and a measurement says whether it helped.</p>
 <h2 id="going-past-c">Going past C</h2>
 <p>C is already close to the machine. Where could a safer language find anything extra? We see four places.</p>
@@ -129,7 +129,7 @@
 <h2 id="what-we-measured">What we measured</h2>
 <p>We test all this by translating existing software and racing the result against the original. These are good programs, written by experts and tuned over many years. The figures compare processor cycles on one AMD desktop processor, with the same compiler settings on both sides as far as the languages allow.</p>
 <div class="note">
-<p><strong>These are early results.</strong> They come from one machine, they vary from run to run, and they will change. The translations are experiments, not replacements for the originals.</p>
+<p><strong>Read these as measurements, not as promises.</strong> They come from one machine and vary from run to run. The translations are experiments, not replacements for the originals.</p>
 </div>
 <table>
 <thead>
@@ -167,7 +167,7 @@
 <p><strong>BLAKE3</strong> is the hardest race, because the original’s inner loops are hand-written assembly. The ZAPT version uses the processor’s vector instructions from ordinary checked code, and runs close to that assembly.</p>
 <p>Part of the gap is deliberate. The file is shared with other programs, which could change it at any moment, so ZAPT copies each piece before hashing it.</p>
 <p>The table has losses in it as well, because the originals are very good. We’d rather show you those than have you find them.</p>
-<h2 id="what-the-compiler-doesnt-know-yet">What the compiler doesn’t know yet</h2>
+<h2 id="what-a-proof-tells-the-compiler">What a proof tells the compiler</h2>
 <p>One more idea is worth explaining, because C programmers will ask about it.</p>
 <p>When a function has two pointers, a C compiler has to worry that they point to the same place. If they do, writing through one changes what the other sees, and that rules out many shortcuts. C lets you add the word <code>restrict</code>, which means “I promise they don’t overlap”. Nobody checks that promise. If it’s wrong, the program is quietly wrong too.</p>
 <p>ZAPT can state the same thing as a fact.</p>
@@ -179,9 +179,8 @@
   }
 }</code></pre><figcaption><p>Every caller has to prove it, or test it.</p></figcaption></figure></div>
 
-<p>In principle the compiler could rely on that completely. For now it’s <strong>cautious</strong>. It uses the knowledge only where it is certain by construction, such as a function’s private copy of a value. Elsewhere it does what a C compiler does without <code>restrict</code>: it tests for overlap once, before the loop, and then runs the fast version.</p>
-<p>So don’t credit the results above to this. It’s <em>speed we haven’t collected</em>.</p>
-<p>There is more like it. The checker knows how large numbers can get and which additions can’t overflow, and most of that isn’t passed on to the optimiser yet. We’re careful here, because a wrong fact in the hands of an optimiser is how safe programs become unsafe.</p>
+<p>That is a promise the compiler can build on, because the checker has already held every caller to it. Mark such a loop for the processor’s vector instructions, and it runs on them without first testing for overlap.</p>
+<p>There is more like it. The checker knows how large numbers can get and which additions can’t overflow, and every such fact is something an optimiser can use. We hand them over with care, because a wrong fact in the hands of an optimiser is how safe programs become unsafe.</p>
 <h2 id="speed-you-can-account-for">Speed you can account for</h2>
 <p>Performance work often has a touch of folklore. Someone removed a test years ago, it seemed fine, and now nobody dares touch it.</p>
 <p>In ZAPT <strong>each missing test has a reason</strong>, and the checker goes through the reasons again after every change. <strong>Each remaining test is on a list.</strong> An agent that inherits the code can see what was done to make it fast, and it can carry on from there without fear of breaking it.</p>

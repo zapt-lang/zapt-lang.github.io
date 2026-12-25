@@ -108,10 +108,10 @@
 <h2 id="a-weaker-model-is-slower-not-less-safe">A weaker model is slower, not less safe</h2>
 <p>This is the part that matters most to a careful firm. In ZAPT, safety doesn’t depend on how clever the model is. It depends on the <strong>checker</strong>, and the checker gives the same answer whoever wrote the code.</p>
 <blockquote>
-<p>A weaker model takes more attempts. It can’t take more risks.</p>
+<p>A weaker model takes more attempts. It can’t take a risk without it showing.</p>
 </blockquote>
-<p>A smaller model may need more tries, write more run-time tests where a larger one would prove things, or need a person’s help more often. What it can’t do is get an unsafe program past the checker. The <a href="safety.html">list of bugs that can’t happen</a> is the same for every model.</p>
-<p>The smallest model we’ve used is Claude Haiku, a small and fast one. It translated whole C libraries such as giflib and stb_image, its translations behaved like the originals on every test, and it found bugs in them that larger models had missed. We expect a capable model that you host yourself to do as well. That’s next on our list to show.</p>
+<p>A smaller model may need more tries, write more run-time tests where a larger one would prove things, or need a person’s help more often. What it can’t do is hide a risk. Whatever the checker can’t see, such as a claim about a C function, is listed on the <a href="proof.html#what-cant-be-checked">risk map</a> for a person to read. The <a href="safety.html">list of bugs that can’t happen</a> is the same for every model.</p>
+<p>The smallest model we’ve used is Claude Haiku, a small and fast one. It translated whole C libraries such as giflib and stb_image, its translations behaved like the originals on every test, and it found bugs in them that larger models had missed. We expect a capable model that you host yourself to do as well.</p>
 <h2 id="what-a-firm-needs">What a firm needs</h2>
 <ul>
 <li><strong>A machine</strong> running Linux on a 64-bit PC.</li>

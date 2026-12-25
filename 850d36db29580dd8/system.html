@@ -3,8 +3,8 @@
 <head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The operating system is a parameter · ZAPT</title>
-<meta name="description" content="Most programs can do anything, from anywhere. In ZAPT a function can use the outside world only if somebody hands it over.">
+<title>Whatever is underneath is a parameter · ZAPT</title>
+<meta name="description" content="A program on Linux, a driver on a bare board and a kernel with nothing beneath it are written in the same language, under the same rules. Only what main is handed is different.">
 <link rel="stylesheet" href="style.css">
 <script src="drawing.js" defer></script>
 </head>
@@ -31,15 +31,27 @@
 
 <div class="mast">
 <div><small><a href="blog.html">Blog</a> / The environment</small>
-<h1>The operating system is a parameter</h1><p>Most programs can do anything, from anywhere. In ZAPT a function can use the outside world only if somebody hands it over.</p></div>
+<h1>Whatever is underneath is a parameter</h1><p>A program on Linux, a driver on a bare board and a kernel with nothing beneath it are written in the same language, under the same rules. Only what main is handed is different.</p></div>
 <canvas width="720" height="480" data-art="system" aria-hidden="true"></canvas>
 </div>
 
 <div class="reading">
 <aside><small>On this page</small>
-<a href="#one-value-called-sys">One value called sys</a><a href="#what-you-can-tell-at-a-glance">What you can tell at a glance</a><a href="#take-the-operating-system-away">Take the operating system away</a><a href="#who-may-touch-the-hardware">Who may touch the hardware?</a><a href="#holding-off-an-interrupt">Holding off an interrupt</a><a href="#what-it-costs">What it costs</a><a href="#ask-for-what-you-need">Ask for what you need</a>
+<a href="#hidden-effects">Hidden effects</a><a href="#one-value-called-sys">One value called sys</a><a href="#what-you-can-tell-at-a-glance">What you can tell at a glance</a><a href="#take-the-operating-system-away">Take the operating system away</a><a href="#who-may-touch-the-hardware">Who may touch the hardware?</a><a href="#holding-off-an-interrupt">Holding off an interrupt</a><a href="#a-whole-kernel">A whole kernel</a><a href="#a-new-platform">A new platform</a><a href="#what-it-costs">What it costs</a><a href="#ask-for-what-you-need">Ask for what you need</a>
 </aside>
-<article><p>You use a small library that computes checksums. It takes some bytes and returns a number. One day you update it, and the new version also reads your environment variables and sends them to a stranger.</p>
+<article><p>Systems code lives in very different places:</p>
+<ul>
+<li><strong>An application</strong> runs on an operating system, which owns the files, the network and the clock.</li>
+<li><strong>A device driver</strong> on a small board has no operating system at all. It talks to the hardware directly.</li>
+<li><strong>A kernel</strong> <em>is</em> the thing underneath. Its job is to share one machine between many tasks.</li>
+</ul>
+<p>Most languages treat these as different worlds, with different rules and often a different language. In ZAPT they differ in one place: <strong>what <code>main</code> is given</strong> when the program starts. Everything else, from arenas to the checker’s questions, is the same.</p>
+<blockquote>
+<p>The language doesn’t change with the platform. Only the value handed to main does.</p>
+</blockquote>
+<p>That value is also the program’s only door to the outside, so you can see from a function’s declaration whether it uses it. We’ll start there.</p>
+<h2 id="hidden-effects">Hidden effects</h2>
+<p>You use a small library that computes checksums. It takes some bytes and returns a number. One day you update it, and the new version also reads your environment variables and sends them to a stranger.</p>
 <p>What changed in the declaration? Nothing. It still takes bytes and returns a number. In most languages, any function can open a file, read the clock or connect to the network whenever it likes. To find out whether it does, you read its code, and the code of everything it calls.</p>
 <p>With people writing the code, we relied on trust and reputation. Agents write far more code than people did, and pull in more of it from elsewhere. We’d like something firmer.</p>
 <h2 id="one-value-called-sys">One value called sys</h2>
@@ -166,7 +178,7 @@
 }</code></pre><figcaption><p>It passes the claim to a driver from the library.</p></figcaption></figure></div>
 
 <p>The third tab shows how the layers fit. The library’s driver knows how to talk to this kind of serial chip, but it doesn’t know where the chip is. The program hands it two functions, one to read a register and one to write one. The driver can reach that device’s registers and no others.</p>
-<p>By now the pattern should look familiar. <code>main</code> is given the machine, the driver is given a device, and each can use only what it received.</p>
+<p>By now the pattern should look familiar. <code>main</code> is given the machine, the driver is given a device, and each can use only what it received. It’s the same rule as for <code>sys</code>, one level down.</p>
 <p>It also tells you where to look. If a board misbehaves, or you’re reviewing a new driver, the code that has to be taken on trust is short, and it sits in modules that announce themselves. A person can read those against the hardware manual.</p>
 <h2 id="holding-off-an-interrupt">Holding off an interrupt</h2>
 <p>One more example, because it’s where kernel code so often goes wrong.</p>
@@ -189,9 +201,42 @@
 }</code></pre><figcaption><p><code>critical</code> switches interrupts off, runs <code>next_minute</code> and restores them.</p></figcaption></figure></div>
 
 <p>There is no separate “switch back on” to forget. Ordinary code may switch interrupts <em>off</em>, since that can’t corrupt memory. It may not switch them <em>on</em>, because that could break into someone else’s critical section.</p>
+<h2 id="a-whole-kernel">A whole kernel</h2>
+<p>Small drivers are one thing. What about the code that runs everything else?</p>
+<p>We translated the <strong><a href="https://github.com/FreeRTOS/FreeRTOS-Kernel">FreeRTOS</a> kernel</strong> into ZAPT: its scheduler, task lists, queues, semaphores and timers. It runs on a 64-bit Arm board with nothing underneath, in an emulator. Applications written in C for FreeRTOS run on it unchanged and print what the original kernel printed.</p>
+<p>The kernel was checked like any other ZAPT code. Every index into a task list and every count in a queue had to be shown safe or tested. What stays in C is what any FreeRTOS port supplies: the code that switches between tasks on this processor, the memory allocator and the board’s start-up. Those are listed, like every other claim.</p>
+<h2 id="a-new-platform">A new platform</h2>
+<p>So what does it take to run on something new?</p>
+<table>
+<thead>
+<tr>
+<th>On a new…</th>
+<th>What’s new</th>
+<th>What stays</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operating system</td>
+<td>the library behind <code>sys</code>, which turns its operations into that system’s calls</td>
+<td>the language, the checker and any program that reaches the system only through <code>sys</code></td>
+</tr>
+<tr>
+<td>Board</td>
+<td>a few claims about where its devices are, and drivers for them</td>
+<td>the same, along with drivers for chips it shares with other boards</td>
+</tr>
+<tr>
+<td>Processor</td>
+<td>the compiler’s output for it</td>
+<td>the source</td>
+</tr>
+</tbody>
+</table>
+<p>ZAPT runs on Linux on 64-bit PCs, and on bare 64-bit PC, 64-bit Arm and Cortex-M boards. The design keeps each new one to the first column.</p>
 <h2 id="what-it-costs">What it costs</h2>
 <p><strong>You pass <code>sys</code> around.</strong> A function deep in the program that needs to print must be given it by its caller, and by that caller’s caller. People find this tedious, which is why most languages avoid it. Agents don’t mind.</p>
-<p><strong>It is all or nothing for now.</strong> A declaration tells you <em>whether</em> a function can use the operating system, but not which part. A function that is given <code>sys</code> to print a line could also delete a file.</p>
+<p><strong><code>sys</code> is worth handing out sparingly.</strong> A function that is given <code>sys</code> to print a line could also delete a file. So the better design is to let most functions return a result, and to keep <code>sys</code> with the few that act on it.</p>
 <p><strong>Some things are still taken on trust</strong>: the claims about a board, and any C code the program calls. The checker can’t vouch for those. What it can do is make them say so at the top of the module, where you’ll see it.</p>
 <h2 id="ask-for-what-you-need">Ask for what you need</h2>
 <p>Passing authority explicitly is an old idea in secure systems. It never became the everyday way to program, because it asks the author to write down something that seems obvious at the time: <em>of course</em> this function prints.</p>

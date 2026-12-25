@@ -37,7 +37,7 @@
 
 <div class="reading">
 <aside><small>On this page</small>
-<a href="#the-common-tongue">The common tongue</a><a href="#replace-one-piece">Replace one piece</a><a href="#both-directions-in-one-system">Both directions in one system</a><a href="#trust-you-can-see">Trust you can see</a><a href="#what-comes-next">What comes next</a>
+<a href="#the-common-tongue">The common tongue</a><a href="#replace-one-piece">Replace one piece</a><a href="#both-directions-in-one-system">Both directions in one system</a><a href="#trust-you-can-see">Trust you can see</a><a href="#one-piece-at-a-time">One piece at a time</a>
 </aside>
 <article><p>Every real system is a crowd. A phone runs C written in the 1990s next to Kotlin written last week. A server's Go calls a C library for compression and another for cryptography. An embedded board runs a vendor's C startup code that nobody will ever rewrite. Any new language that asks you to throw all of that away first is asking for something nobody can give.</p>
 <p>So ZAPT doesn't ask. It's designed to arrive one module at a time, to call the code around it and to be called by it. Nobody has to adopt it all at once.</p>
@@ -66,12 +66,7 @@
 <p>Every line of foreign code is a line ZAPT can't check. So the question is not whether to trust it, but <strong>where</strong> the trust goes.</p>
 <p>In ZAPT, it goes in one marked place. A module that calls C says so in its first line, and that permission covers foreign calls and nothing else: every index and every addition in the module is still checked. The tools collect those modules into a <a href="proof.html#what-cant-be-checked">risk map</a>: the full list of what the program takes on trust, which a reviewer can read in an afternoon.</p>
 <p>That makes the guarantee easy to state. The checked code has no undefined behaviour, <strong>provided the C code it calls does what its declaration says</strong>. We'd rather tell you exactly where that line runs than promise more than any language can. If you want to shrink the map, translate the next library, and the line moves outward.</p>
-<h2 id="what-comes-next">What comes next</h2>
-<p>Not everything is there yet, and we'd rather say so:</p>
-<ul>
-<li><strong>Other languages meet ZAPT through C.</strong> There are no direct bindings to Python, Go or Java yet. Those languages reach ZAPT the way they reach any C library.</li>
-<li><strong>The Linux translations run in user space.</strong> Our translations of Linux file systems and drivers keep the kernel's own interfaces, but they run against a model of the kernel rather than inside a running one. Loading them into a real kernel is the next step.</li>
-</ul>
+<h2 id="one-piece-at-a-time">One piece at a time</h2>
 <p>We think this is how a language for agents should behave. Agents are good at translation, but no team rewrites a whole system in one go, and no team should have to. ZAPT is meant to replace one piece, prove it, and move on to the next, next to everything that stays.</p></article>
 </div>
 

@@ -85,7 +85,7 @@
   <span class="k">return</span> <span class="n">0i32</span>;
 }</code></pre><figcaption><p>There’s no operating system here, so the program is handed the machine itself.</p></figcaption></figure></div>
 
-<p>The rules, the checker and the tools are the same in both. Only what the program is given at the start is different. <a href="system.html">The operating system is a parameter</a> goes further, down to writing a small driver.</p>
+<p>The rules, the checker and the tools are the same in both. Only what the program is given at the start is different. <a href="system.html">Whatever is underneath is a parameter</a> goes further, down to writing a small driver.</p>
 <p>What would you do with it? We see four jobs.</p>
 <h2 id="writing-code"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><rect class="b" x="4" y="6" width="19" height="22" rx="2"/><path d="M9 13h7M9 18h4"/><path fill="#d1ff62" d="m14 23 1-5L26 6l4 4-11 12z"/></svg>Writing code</h2>
 <p>No AI model has been trained on ZAPT. There’s no mountain of ZAPT code on the internet for it to have read. So how can an agent write it?</p>
@@ -100,7 +100,7 @@
 <li><strong>The tools run on your own machines.</strong> The checker never calls out to a service or a model.</li>
 <li><strong>The guide is plain text,</strong> read like any other file.</li>
 <li><strong>An agent needs only the declarations</strong> of what it calls, so a modest model can work on a large program.</li>
-<li><strong>The checker decides what’s safe,</strong> not the model. A weaker model takes more attempts, but it can’t get an unsafe program accepted.</li>
+<li><strong>The checker decides what’s safe,</strong> not the model. A weaker model takes more attempts, but it can’t take a risk without it showing on the <a href="proof.html#what-cant-be-checked">risk map</a>.</li>
 </ul>
 <p>So a firm whose code mustn’t leave the building can run the whole thing inside, with a model it hosts itself. <a href="local.html">Everything stays inside</a> explains how.</p>
 <p>You describe what you want in plain words:</p>

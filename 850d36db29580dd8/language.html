@@ -383,7 +383,7 @@ $ ./wc &lt; sample.txt
 
 <p>The tests left at run time are the ones you can see: three calls to <code>checked_add</code>, and <code>k &lt; digits.len</code> before the last byte is stored. Every array index and all the other arithmetic was settled before the program ran, so the compiler adds no tests of its own for them.</p>
 <p>The checker shows that the program is <strong>safe</strong>. It doesn’t show that this is the <strong>right</strong> way to count words. That is still a job for tests, such as comparing the output with <code>wc</code>.</p>
-<p><strong>Where next?</strong> <a href="why.html">“Why a new language for agent programmers?”</a> explains why ZAPT asks for this much, <a href="memory.html">“A lifetime for every pointer”</a> goes further into arenas, and <a href="system.html">“The operating system is a parameter”</a> into <code>sys</code>. <a href="safety.html">“Bugs that can’t happen”</a> lists what the checker rules out and compares other languages. <a href="proof.html">“Prove it or check it”</a> and <a href="performance.html">“Proof makes code faster”</a> follow the checker’s questions further.</p></article>
+<p><strong>Where next?</strong> <a href="why.html">“Why a new language for agent programmers?”</a> explains why ZAPT asks for this much, <a href="memory.html">“A lifetime for every pointer”</a> goes further into arenas, and <a href="system.html">“Whatever is underneath is a parameter”</a> into <code>sys</code>. <a href="safety.html">“Bugs that can’t happen”</a> lists what the checker rules out and compares other languages. <a href="proof.html">“Prove it or check it”</a> and <a href="performance.html">“Proof makes code faster”</a> follow the checker’s questions further.</p></article>
 </div>
 
 

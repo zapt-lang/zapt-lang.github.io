@@ -121,7 +121,7 @@
 <li><strong>In ZAPT</strong> the author has to decide, and the copy is there for anyone to see.</li>
 </ul>
 <h2 id="lending-without-giving-away">Lending without giving away</h2>
-<p>Look at the parameter <code>arena: *'f Arena&lt;'session&gt;</code>. It lends the arena to the function. With it, the function can allocate in the session’s memory. It can’t free that memory, and no other parameter could let it, because <strong>only the function that created an arena can end it</strong>.</p>
+<p>Look at the parameter <code>arena: *'f Arena&lt;'session&gt;</code>. It lends the arena to the function. With it, the function can allocate in the session’s memory. It can’t free that memory, and no other parameter could let it, because <strong>only the function that owns an arena can end it</strong>.</p>
 <p>This gives you a guarantee you can use without looking anything up:</p>
 <blockquote>
 <p>Whatever you call, the memory you had before the call is still there afterwards.</p>
@@ -160,6 +160,7 @@
 </tbody>
 </table>
 <p><strong>Regions cost nothing while the program runs.</strong> They are names for the checker, and they’re gone from the compiled program. What remains is about as cheap as allocation gets: move a pointer forward to allocate, and release the lot at the end.</p>
+<p><strong>An arena can look after more than memory.</strong> When an arena ends, at <code>Arena::free</code> or when its function returns, it first runs any cleanups registered on it, such as closing a file.</p>
 <h2 id="reading-a-declaration">Reading a declaration</h2>
 <p>Now go back to the function we began with. In ZAPT its declaration might look like this.</p>
 <div class="panes"><figure class="pane "><h3>The same function, in ZAPT</h3><pre tabindex="0"><code><span class="k">fn</span> <span class="f">render</span><span class="o">&lt;</span><span class="r">'r</span>, <span class="r">'f</span>, <span class="r">'p</span><span class="o">&gt;</span>(arena: <span class="o">*</span><span class="r">'f</span> <span class="t">Arena</span><span class="o">&lt;</span><span class="r">'r</span><span class="o">&gt;</span>, page: [<span class="r">'p</span> <span class="t">u8</span>]) <span class="o">-&gt;</span> [<span class="r">'r</span> <span class="t">u8</span>]</code></pre></figure></div>
@@ -220,7 +221,7 @@
 <h2 id="written-down-once">Written down once</h2>
 <p>Arenas are an old trick in fast C programs. A game frees a frame’s memory in one step, and a web server does the same for a request. What was missing was a way to be sure that nothing still pointed inside.</p>
 <p>That is what the region in the type provides. The author says how long the data lives, once. The checker holds everyone to it, and the next reader doesn’t have to ask.</p>
-<p>Memory is one of two things a ZAPT function has to be given. The other is the outside world: <a href="system.html">the operating system is a parameter</a> too. <a href="language.html">The tutorial</a> puts arenas and <code>sys</code> to work in a complete program.</p></article>
+<p>Memory is one of two things a ZAPT function has to be given. The other is the outside world, which <a href="system.html">is handed over the same way</a>. <a href="language.html">The tutorial</a> puts arenas and <code>sys</code> to work in a complete program.</p></article>
 </div>
 
 
